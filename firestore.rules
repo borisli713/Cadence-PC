@@ -17,11 +17,15 @@ service cloud.firestore {
     }
 
     function isSignedIn() {
-      return request.auth != null;
+      return request.auth != null
+        && request.auth.uid is string
+        && request.auth.uid.size() > 0;
     }
 
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn()
+        && request.auth.token.email_verified is bool
+        && request.auth.token.email_verified == true;
     }
 
     function isOwner(userId) {
@@ -29,11 +33,20 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'yatheili713@gmail.com';
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && request.auth.token.email == 'yatheili713@gmail.com';
     }
 
     function isManager() {
-      return isBootstrappedAdmin() || (isVerifiedUser() && exists(/databases/$(database)/documents/managers/$(request.auth.uid)));
+      return isBootstrappedAdmin()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/managers/$(request.auth.uid)));
+    }
+
+    function isWorkspaceMember() {
+      return isManager()
+        || (isVerifiedUser()
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid)));
     }
 
     function isValidId(id) {
@@ -41,11 +54,11 @@ service cloud.firestore {
     }
 
     function isValidDateStr(d) {
-      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$');
     }
 
     function isValidTimeStr(t) {
-      return t is string && t.size() == 5 && t.matches('^\\d{2}:\\d{2}$');
+      return t is string && t.size() == 5 && t.matches('^([01]\\d|2[0-3]):[0-5]\\d$');
     }
 
     // Entity Blueprints
@@ -163,13 +176,17 @@ service cloud.firestore {
         && isValidDateStr(data.proposedDate)
         && isValidTimeStr(data.proposedStartTime)
         && isValidTimeStr(data.proposedEndTime)
-        && data.proposedAssigneeUid is string && data.proposedAssigneeUid.size() <= 128
+        && (data.proposedAssigneeUid == '' || isValidId(data.proposedAssigneeUid))
         && data.proposedAssigneeName is string && data.proposedAssigneeName.size() <= 80
         && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 400
         && data.status in ['pending', 'approved', 'denied']
-        && data.reviewedByUid is string && data.reviewedByUid.size() <= 128
+        && (data.reviewedByUid == '' || isValidId(data.reviewedByUid))
         && data.reviewedByName is string && data.reviewedByName.size() <= 80
         && data.reviewNote is string && data.reviewNote.size() <= 300
+        && (
+          (data.status == 'pending' && data.reviewedByUid == '' && data.reviewedByName == '' && data.reviewNote == '')
+          || (data.status in ['approved', 'denied'] && isValidId(data.reviewedByUid))
+        )
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -188,7 +205,7 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && isValidId(data.id)
-        && data.shiftId is string && data.shiftId.size() <= 128
+        && (data.shiftId == '' || isValidId(data.shiftId))
         && data.shiftTitle is string && data.shiftTitle.size() >= 1 && data.shiftTitle.size() <= 120
         && isValidId(data.staffUid)
         && data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 80
@@ -200,7 +217,11 @@ service cloud.firestore {
         && data.workedHours is number && data.workedHours >= 0.25 && data.workedHours <= 24
         && data.handoffNotes is string && data.handoffNotes.size() <= 600
         && data.status in ['submitted', 'verified', 'flagged']
-        && data.verifiedByUid is string && data.verifiedByUid.size() <= 128
+        && (data.verifiedByUid == '' || isValidId(data.verifiedByUid))
+        && (
+          (data.status == 'submitted' && data.verifiedByUid == '')
+          || (data.status in ['verified', 'flagged'] && isValidId(data.verifiedByUid))
+        )
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -222,7 +243,7 @@ service cloud.firestore {
           'shift_approved', 'shift_denied', 'fairness_rebalanced',
           'report_verified', 'shift_assigned', 'time_off_approved', 'time_off_denied'
         ]
-        && data.relatedShiftId is string && data.relatedShiftId.size() <= 128
+        && (data.relatedShiftId == '' || isValidId(data.relatedShiftId))
         && data.isRead is bool
         && isValidId(data.actorUid)
         && data.createdAt is timestamp
@@ -283,15 +304,17 @@ service cloud.firestore {
 
     // 1. Private User PII Collection
     match /users/{userId} {
-      allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isManager());
-      allow list: if isVerifiedUser() && (isManager() || resource.data.uid == request.auth.uid);
-      allow create: if isVerifiedUser() && isValidId(userId) && isOwner(userId)
+      allow get: if isValidId(userId) && (isOwner(userId) || isManager());
+      allow list: if isManager() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(userId) && isOwner(userId)
+        && !exists(/databases/$(database)/documents/users/$(userId))
         && isValidUser(incoming())
         && incoming().uid == request.auth.uid
+        && (!(request.auth.token.email is string) || incoming().email == request.auth.token.email)
         && incoming().createdAt is timestamp && incoming().createdAt <= request.time
         && incoming().updatedAt is timestamp && incoming().updatedAt <= request.time
         && (incoming().role == 'staff' || isBootstrappedAdmin());
-      allow update: if isVerifiedUser() && isValidId(userId)
+      allow update: if isValidId(userId)
         && isValidUser(incoming())
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
@@ -305,14 +328,16 @@ service cloud.firestore {
             'displayName', 'department', 'weeklyHoursTarget', 'pushNotificationsEnabled', 'updatedAt'
           ]))
         );
-      allow delete: if isVerifiedUser() && isValidId(userId) && isManager();
+      allow delete: if isValidId(userId) && isManager();
     }
 
     // 2. Non-PII Operational Staff Directory
     match /staffDirectory/{userId} {
-      allow get: if isVerifiedUser() && isValidId(userId);
-      allow list: if isVerifiedUser() && resource.data.role in ['staff', 'manager'];
-      allow create: if isVerifiedUser() && isValidId(userId)
+      allow get: if isValidId(userId)
+        && (isOwner(userId) || isManager() || (isWorkspaceMember() && resource.data.role in ['staff', 'manager']));
+      allow list: if isWorkspaceMember() && resource.data.role in ['staff', 'manager'];
+      allow create: if isValidId(userId)
+        && !exists(/databases/$(database)/documents/staffDirectory/$(userId))
         && isValidStaffDirectory(incoming())
         && incoming().updatedAt is timestamp && incoming().updatedAt <= request.time
         && (
@@ -324,7 +349,7 @@ service cloud.firestore {
             && incoming().isSampleRoster == false
             && (incoming().role == 'staff' || isBootstrappedAdmin()))
         );
-      allow update: if isVerifiedUser() && isValidId(userId)
+      allow update: if isValidId(userId)
         && isValidStaffDirectory(incoming())
         && incoming().uid == existing().uid
         && incoming().updatedAt is timestamp && incoming().updatedAt <= request.time
@@ -339,26 +364,28 @@ service cloud.firestore {
             'displayName', 'department', 'weeklyHoursTarget', 'updatedAt'
           ]))
         );
-      allow delete: if isVerifiedUser() && isValidId(userId) && isManager();
+      allow delete: if isValidId(userId) && isManager();
     }
 
     // 3. Authoritative Manager Role Records
     match /managers/{userId} {
-      allow get: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isManager());
-      allow list: if isVerifiedUser() && isManager();
-      allow create: if isVerifiedUser() && isValidId(userId) && isManager()
+      allow get: if isValidId(userId) && (isOwner(userId) || isManager());
+      allow list: if isManager();
+      allow create: if isValidId(userId) && isManager()
+        && !exists(/databases/$(database)/documents/managers/$(userId))
         && isValidManagerRecord(incoming())
         && incoming().uid == userId
         && incoming().grantedBy == request.auth.uid
         && incoming().createdAt is timestamp && incoming().createdAt <= request.time;
       allow update: if false;
-      allow delete: if isVerifiedUser() && isValidId(userId) && isManager();
+      allow delete: if isValidId(userId) && isManager();
     }
 
     function isAuthorizedScheduleChangeForShift(changeData, shiftData) {
-      return isManager()
+      return (isManager() && shiftData.status != 'completed')
         || (
-          changeData.requesterUid == request.auth.uid
+          isWorkspaceMember()
+          && changeData.requesterUid == request.auth.uid
           && changeData.currentDate == shiftData.date
           && changeData.currentStartTime == shiftData.startTime
           && changeData.currentEndTime == shiftData.endTime
@@ -366,33 +393,50 @@ service cloud.firestore {
             (changeData.type == 'claim'
               && shiftData.status == 'open'
               && shiftData.assignedUid == ''
-              && (changeData.proposedAssigneeUid == '' || changeData.proposedAssigneeUid == request.auth.uid))
+              && changeData.proposedDate == shiftData.date
+              && changeData.proposedStartTime == shiftData.startTime
+              && changeData.proposedEndTime == shiftData.endTime
+              && (
+                changeData.proposedAssigneeUid == ''
+                || (changeData.proposedAssigneeUid == request.auth.uid && changeData.proposedAssigneeName.size() >= 1)
+              ))
             ||
             (changeData.type in ['time_change', 'swap', 'drop']
+              && shiftData.status in ['scheduled', 'conflict', 'pending_change']
               && shiftData.assignedUid == request.auth.uid
-              && (changeData.type != 'drop' || changeData.proposedAssigneeUid == '')
+              && (changeData.type != 'drop'
+                || (changeData.proposedAssigneeUid == ''
+                  && changeData.proposedAssigneeName == ''
+                  && changeData.proposedDate == shiftData.date
+                  && changeData.proposedStartTime == shiftData.startTime
+                  && changeData.proposedEndTime == shiftData.endTime))
               && (changeData.type != 'time_change'
                 || changeData.proposedAssigneeUid == ''
                 || changeData.proposedAssigneeUid == request.auth.uid)
-              && (changeData.type != 'swap' || isValidId(changeData.proposedAssigneeUid)))
+              && (changeData.type != 'swap'
+                || (isValidId(changeData.proposedAssigneeUid)
+                  && changeData.proposedAssigneeUid != request.auth.uid
+                  && changeData.proposedAssigneeName.size() >= 1
+                  && exists(/databases/$(database)/documents/staffDirectory/$(changeData.proposedAssigneeUid)))))
           )
         );
     }
 
     // 4. Shifts & Overlap Assignments
     match /shifts/{shiftId} {
-      allow get: if isVerifiedUser() && isValidId(shiftId)
+      allow get: if isWorkspaceMember() && isValidId(shiftId)
         && (isManager() || existing().assignedUid == request.auth.uid || existing().visibility == 'team');
-      allow list: if isVerifiedUser()
+      allow list: if isWorkspaceMember()
         && (isManager() || resource.data.assignedUid == request.auth.uid || resource.data.visibility == 'team');
-      allow create: if isVerifiedUser() && isValidId(shiftId)
+      allow create: if isValidId(shiftId)
+        && !exists(/databases/$(database)/documents/shifts/$(shiftId))
         && isManager()
         && isValidShift(incoming())
         && incoming().id == shiftId
         && incoming().createdBy == request.auth.uid
         && incoming().createdAt is timestamp && incoming().createdAt <= request.time
         && incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
-      allow update: if isVerifiedUser() && isValidId(shiftId)
+      allow update: if isWorkspaceMember() && isValidId(shiftId)
         && isValidShift(incoming())
         && incoming().id == existing().id
         && incoming().createdBy == existing().createdBy
@@ -412,16 +456,17 @@ service cloud.firestore {
               'status', 'updatedAt'
             ]))
         );
-      allow delete: if isVerifiedUser() && isValidId(shiftId) && isManager();
+      allow delete: if isValidId(shiftId) && isManager();
     }
 
     // 5. Schedule Change Requests (Approval Workflow)
     match /scheduleChanges/{changeId} {
-      allow get: if isVerifiedUser() && isValidId(changeId)
+      allow get: if isWorkspaceMember() && isValidId(changeId)
         && (isManager() || existing().requesterUid == request.auth.uid || existing().proposedAssigneeUid == request.auth.uid);
-      allow list: if isVerifiedUser()
+      allow list: if isWorkspaceMember()
         && (isManager() || resource.data.requesterUid == request.auth.uid || resource.data.proposedAssigneeUid == request.auth.uid);
-      allow create: if isVerifiedUser() && isValidId(changeId)
+      allow create: if isWorkspaceMember() && isValidId(changeId)
+        && !exists(/databases/$(database)/documents/scheduleChanges/$(changeId))
         && isValidScheduleChange(incoming())
         && incoming().id == changeId
         && (incoming().requesterUid == request.auth.uid || isManager())
@@ -434,7 +479,7 @@ service cloud.firestore {
           incoming(),
           get(/databases/$(database)/documents/shifts/$(incoming().shiftId)).data
         );
-      allow update: if isVerifiedUser() && isValidId(changeId)
+      allow update: if isWorkspaceMember() && isValidId(changeId)
         && isValidScheduleChange(incoming())
         && incoming().id == existing().id
         && incoming().requesterUid == existing().requesterUid
@@ -456,38 +501,49 @@ service cloud.firestore {
           ||
           (existing().requesterUid == request.auth.uid
             && existing().status == 'pending'
+            && existing().type in ['time_change', 'swap']
             && incoming().status == 'pending'
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'proposedDate', 'proposedStartTime', 'proposedEndTime', 'reason', 'updatedAt'
             ]))
         );
-      allow delete: if isVerifiedUser() && isValidId(changeId)
+      allow delete: if isWorkspaceMember() && isValidId(changeId)
         && (isManager() || (existing().requesterUid == request.auth.uid && existing().status == 'pending'));
     }
 
     // 6. Staff Shift Reports
     match /shiftReports/{reportId} {
-      allow get: if isVerifiedUser() && isValidId(reportId)
+      allow get: if isWorkspaceMember() && isValidId(reportId)
         && (isManager() || existing().staffUid == request.auth.uid);
-      allow list: if isVerifiedUser()
+      allow list: if isWorkspaceMember()
         && (isManager() || resource.data.staffUid == request.auth.uid);
-      allow create: if isVerifiedUser() && isValidId(reportId)
+      allow create: if isWorkspaceMember() && isValidId(reportId)
+        && !exists(/databases/$(database)/documents/shiftReports/$(reportId))
         && isValidShiftReport(incoming())
         && incoming().id == reportId
         && incoming().staffUid == request.auth.uid
         && incoming().status == 'submitted'
         && incoming().verifiedByUid == ''
+        && (
+          incoming().shiftId == ''
+          || (isValidId(incoming().shiftId)
+            && exists(/databases/$(database)/documents/shifts/$(incoming().shiftId))
+            && (isManager()
+              || get(/databases/$(database)/documents/shifts/$(incoming().shiftId)).data.assignedUid == request.auth.uid))
+        )
         && incoming().createdAt is timestamp && incoming().createdAt <= request.time
         && incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
-      allow update: if isVerifiedUser() && isValidId(reportId)
+      allow update: if isWorkspaceMember() && isValidId(reportId)
         && isValidShiftReport(incoming())
         && incoming().id == existing().id
         && incoming().staffUid == existing().staffUid
+        && incoming().shiftId == existing().shiftId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt is timestamp && incoming().updatedAt <= request.time
         && (
           (isManager()
             && incoming().status in ['verified', 'flagged']
+            && !(existing().status == 'verified' && incoming().status == 'verified')
             && incoming().verifiedByUid == request.auth.uid
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'status', 'verifiedByUid', 'updatedAt'
@@ -500,16 +556,17 @@ service cloud.firestore {
               'actualStartTime', 'actualEndTime', 'breakMinutes', 'workedHours', 'handoffNotes', 'updatedAt'
             ]))
         );
-      allow delete: if isVerifiedUser() && isValidId(reportId) && isManager();
+      allow delete: if isValidId(reportId) && isManager();
     }
 
     // 7. Shift Status Update Push Notifications
     match /notifications/{notificationId} {
-      allow get: if isVerifiedUser() && isValidId(notificationId)
+      allow get: if isWorkspaceMember() && isValidId(notificationId)
         && (isManager() || existing().recipientUid == request.auth.uid);
-      allow list: if isVerifiedUser()
+      allow list: if isWorkspaceMember()
         && (isManager() || resource.data.recipientUid == request.auth.uid);
-      allow create: if isVerifiedUser() && isValidId(notificationId)
+      allow create: if isWorkspaceMember() && isValidId(notificationId)
+        && !exists(/databases/$(database)/documents/notifications/$(notificationId))
         && isValidNotification(incoming())
         && incoming().id == notificationId
         && incoming().actorUid == request.auth.uid
@@ -517,7 +574,7 @@ service cloud.firestore {
         && incoming().createdAt is timestamp && incoming().createdAt <= request.time
         && incoming().updatedAt is timestamp && incoming().updatedAt <= request.time
         && (isManager() || incoming().recipientUid == request.auth.uid);
-      allow update: if isVerifiedUser() && isValidId(notificationId)
+      allow update: if isWorkspaceMember() && isValidId(notificationId)
         && isValidNotification(incoming())
         && incoming().id == existing().id
         && incoming().recipientUid == existing().recipientUid
@@ -533,24 +590,25 @@ service cloud.firestore {
             'isRead', 'updatedAt'
           ]))
         );
-      allow delete: if isVerifiedUser() && isValidId(notificationId)
+      allow delete: if isWorkspaceMember() && isValidId(notificationId)
         && (isManager() || existing().recipientUid == request.auth.uid);
     }
 
     // 8. Staff Shift Availability Submissions
     match /shiftSubmissions/{submissionId} {
-      allow get: if isVerifiedUser() && isValidId(submissionId)
+      allow get: if isWorkspaceMember() && isValidId(submissionId)
         && (isManager() || existing().staffUid == request.auth.uid);
-      allow list: if isVerifiedUser()
+      allow list: if isWorkspaceMember()
         && (isManager() || resource.data.staffUid == request.auth.uid);
-      allow create: if isVerifiedUser() && isValidId(submissionId)
+      allow create: if isWorkspaceMember() && isValidId(submissionId)
+        && !exists(/databases/$(database)/documents/shiftSubmissions/$(submissionId))
         && isValidShiftSubmission(incoming())
         && incoming().id == submissionId
         && (incoming().staffUid == request.auth.uid || isManager())
         && incoming().status == 'submitted'
         && incoming().createdAt is timestamp && incoming().createdAt <= request.time
         && incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
-      allow update: if isVerifiedUser() && isValidId(submissionId)
+      allow update: if isWorkspaceMember() && isValidId(submissionId)
         && isValidShiftSubmission(incoming())
         && incoming().id == existing().id
         && incoming().staffUid == existing().staffUid
@@ -560,17 +618,18 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'department', 'date', 'startTime', 'endTime', 'shiftTitle', 'notes', 'status', 'updatedAt'
         ]);
-      allow delete: if isVerifiedUser() && isValidId(submissionId)
+      allow delete: if isWorkspaceMember() && isValidId(submissionId)
         && (isManager() || existing().staffUid == request.auth.uid);
     }
 
     // 9. Staff Time Off Requests
     match /timeOffRequests/{requestId} {
-      allow get: if isVerifiedUser() && isValidId(requestId)
+      allow get: if isWorkspaceMember() && isValidId(requestId)
         && (isManager() || existing().staffUid == request.auth.uid);
-      allow list: if isVerifiedUser()
+      allow list: if isWorkspaceMember()
         && (isManager() || resource.data.staffUid == request.auth.uid);
-      allow create: if isVerifiedUser() && isValidId(requestId)
+      allow create: if isWorkspaceMember() && isValidId(requestId)
+        && !exists(/databases/$(database)/documents/timeOffRequests/$(requestId))
         && isValidTimeOffRequest(incoming())
         && incoming().id == requestId
         && (incoming().staffUid == request.auth.uid || isManager())
@@ -578,7 +637,7 @@ service cloud.firestore {
         && incoming().reviewedByUid == ''
         && incoming().createdAt is timestamp && incoming().createdAt <= request.time
         && incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
-      allow update: if isVerifiedUser() && isValidId(requestId)
+      allow update: if isWorkspaceMember() && isValidId(requestId)
         && isValidTimeOffRequest(incoming())
         && incoming().id == existing().id
         && incoming().staffUid == existing().staffUid
@@ -600,7 +659,7 @@ service cloud.firestore {
               'startDate', 'endDate', 'reason', 'updatedAt'
             ]))
         );
-      allow delete: if isVerifiedUser() && isValidId(requestId)
+      allow delete: if isWorkspaceMember() && isValidId(requestId)
         && (isManager() || (existing().staffUid == request.auth.uid && existing().status == 'pending'));
     }
   }

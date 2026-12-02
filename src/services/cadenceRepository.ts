@@ -5,6 +5,7 @@ import {
   getDoc,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   Timestamp,
   where,
@@ -1113,58 +1114,142 @@ export async function decideScheduleChange(
     return;
   }
   requireUserId();
-  const typeLabel = req.type.replace('_', ' ');
   const isApproved = decision === ApprovalStatus.APPROVED;
-  const ops: BatchOp[] = [
-    {
-      kind: 'update',
-      ref: doc(db, 'scheduleChanges', req.id),
-      data: {
+  try {
+    await runTransaction(db, async (tx) => {
+      const reqRef = doc(db, 'scheduleChanges', req.id);
+      const reqSnap = await tx.get(reqRef);
+      if (!reqSnap.exists()) {
+        throw new Error('Schedule change request no longer exists.');
+      }
+      const reqData = reqSnap.data();
+      const liveStatus = parseApprovalStatus(reqData.status);
+      if (liveStatus !== ApprovalStatus.PENDING) {
+        throw new Error('This schedule change request has already been resolved.');
+      }
+      const liveReq: ScheduleChangeRequest = {
+        ...req,
+        shiftId: asString(reqData.shiftId, req.shiftId),
+        shiftTitle: asString(reqData.shiftTitle, req.shiftTitle),
+        requesterUid: asString(reqData.requesterUid, req.requesterUid),
+        requesterName: asString(reqData.requesterName, req.requesterName),
+        type: parseScheduleChangeType(reqData.type),
+        currentDate: asString(reqData.currentDate, req.currentDate),
+        currentStartTime: asString(reqData.currentStartTime, req.currentStartTime),
+        currentEndTime: asString(reqData.currentEndTime, req.currentEndTime),
+        proposedDate: asString(reqData.proposedDate, req.proposedDate),
+        proposedStartTime: asString(reqData.proposedStartTime, req.proposedStartTime),
+        proposedEndTime: asString(reqData.proposedEndTime, req.proposedEndTime),
+        proposedAssigneeUid: asString(reqData.proposedAssigneeUid, req.proposedAssigneeUid),
+        proposedAssigneeName: asString(reqData.proposedAssigneeName, req.proposedAssigneeName),
+        status: liveStatus,
+      };
+      const shiftId = liveReq.shiftId;
+      const shiftRef = shiftId ? doc(db, 'shifts', shiftId) : null;
+      const shiftSnap = shiftRef ? await tx.get(shiftRef) : null;
+      const liveShift: Shift | undefined =
+        shiftSnap && shiftSnap.exists()
+          ? {
+              ...(shift ?? {
+                id: shiftId,
+                title: liveReq.shiftTitle,
+                department: 'Operations',
+                date: liveReq.currentDate,
+                startTime: liveReq.currentStartTime,
+                endTime: liveReq.currentEndTime,
+                durationHours: computeShiftHours(liveReq.currentStartTime, liveReq.currentEndTime),
+                assignedUid: '',
+                assignedName: '',
+                candidateUids: [],
+                status: ShiftStatus.OPEN,
+                visibility: 'team',
+                fairnessNote: '',
+                createdBy: '',
+                createdAt: null,
+                updatedAt: null,
+              }),
+              id: shiftId,
+              date: asString(shiftSnap.data().date, liveReq.currentDate),
+              startTime: asString(shiftSnap.data().startTime, liveReq.currentStartTime),
+              endTime: asString(shiftSnap.data().endTime, liveReq.currentEndTime),
+              assignedUid: asString(shiftSnap.data().assignedUid),
+              assignedName: asString(shiftSnap.data().assignedName),
+              status: parseShiftStatus(shiftSnap.data().status),
+            }
+          : undefined;
+
+      if (isApproved) {
+        if (!liveShift) {
+          throw new Error('The linked shift for this request no longer exists.');
+        }
+        if (liveShift.status === ShiftStatus.COMPLETED) {
+          throw new Error('Completed shifts cannot be modified by schedule change approvals.');
+        }
+        if (liveReq.type === ScheduleChangeType.CLAIM) {
+          if (liveShift.status !== ShiftStatus.OPEN || liveShift.assignedUid.trim()) {
+            throw new Error('This open shift was already claimed or assigned concurrently.');
+          }
+        } else if (
+          liveShift.assignedUid.trim() &&
+          liveShift.assignedUid !== liveReq.requesterUid
+        ) {
+          throw new Error('Shift assignment changed since this request was submitted.');
+        }
+      }
+
+      const typeLabel = liveReq.type.replace('_', ' ');
+      tx.update(reqRef, {
         status: decision,
         reviewedByUid: reviewerUid,
         reviewedByName: reviewerName,
         reviewNote: reviewNote.trim().slice(0, 300),
         updatedAt: serverTimestamp(),
-      },
-    },
-  ];
-  if (shift) {
-    ops.push({
-      kind: 'update',
-      ref: doc(db, 'shifts', shift.id),
-      data: isApproved
-        ? buildShiftApprovalUpdates(req, shift)
-        : {
-            status: shift.assignedUid.trim() ? ShiftStatus.SCHEDULED : ShiftStatus.OPEN,
-            updatedAt: serverTimestamp(),
-          },
-    });
-  }
-  ops.push(
-    makeNotificationOp(
-      req.requesterUid,
-      isApproved ? 'Schedule Change Approved' : 'Schedule Change Denied',
-      isApproved
-        ? `Your ${typeLabel} for ${req.shiftTitle} (${req.proposedDate} ${req.proposedStartTime}-${req.proposedEndTime}) was approved by ${reviewerName}.`
-        : `Your ${typeLabel} for ${req.shiftTitle} was denied by ${reviewerName}.${reviewNote.trim() ? ` Note: ${reviewNote.trim()}` : ''}`,
-      isApproved ? NotificationCategory.SHIFT_APPROVED : NotificationCategory.SHIFT_DENIED,
-      req.shiftId,
-      reviewerUid,
-    ),
-  );
-  if (isApproved && req.proposedAssigneeUid && req.proposedAssigneeUid !== req.requesterUid) {
-    ops.push(
-      makeNotificationOp(
-        req.proposedAssigneeUid,
-        'Shift Reassigned to You',
-        `${req.shiftTitle} on ${req.proposedDate} (${req.proposedStartTime}-${req.proposedEndTime}) was approved for you by ${reviewerName}.`,
-        NotificationCategory.SHIFT_ASSIGNED,
-        req.shiftId,
+      });
+      if (shiftRef && liveShift) {
+        tx.update(
+          shiftRef,
+          isApproved
+            ? buildShiftApprovalUpdates(liveReq, liveShift)
+            : {
+                status: liveShift.assignedUid.trim() ? ShiftStatus.SCHEDULED : ShiftStatus.OPEN,
+                updatedAt: serverTimestamp(),
+              },
+        );
+      }
+      const reqNotif = makeNotificationOp(
+        liveReq.requesterUid,
+        isApproved ? 'Schedule Change Approved' : 'Schedule Change Denied',
+        isApproved
+          ? `Your ${typeLabel} for ${liveReq.shiftTitle} (${liveReq.proposedDate} ${liveReq.proposedStartTime}-${liveReq.proposedEndTime}) was approved by ${reviewerName}.`
+          : `Your ${typeLabel} for ${liveReq.shiftTitle} was denied by ${reviewerName}.${reviewNote.trim() ? ` Note: ${reviewNote.trim()}` : ''}`,
+        isApproved ? NotificationCategory.SHIFT_APPROVED : NotificationCategory.SHIFT_DENIED,
+        liveReq.shiftId,
         reviewerUid,
-      ),
-    );
+      );
+      if (reqNotif.kind === 'set') {
+        tx.set(reqNotif.ref, reqNotif.data);
+      }
+      if (
+        isApproved &&
+        liveReq.proposedAssigneeUid &&
+        liveReq.proposedAssigneeUid !== liveReq.requesterUid
+      ) {
+        const assigneeNotif = makeNotificationOp(
+          liveReq.proposedAssigneeUid,
+          'Shift Reassigned to You',
+          `${liveReq.shiftTitle} on ${liveReq.proposedDate} (${liveReq.proposedStartTime}-${liveReq.proposedEndTime}) was approved for you by ${reviewerName}.`,
+          NotificationCategory.SHIFT_ASSIGNED,
+          liveReq.shiftId,
+          reviewerUid,
+        );
+        if (assigneeNotif.kind === 'set') {
+          tx.set(assigneeNotif.ref, assigneeNotif.data);
+        }
+      }
+    });
+  } catch (e) {
+    handleFirestoreError(e, OperationType.WRITE, `scheduleChanges/${req.id}`);
   }
-  await commitOpsInChunks(ops, OperationType.WRITE, `scheduleChanges/${req.id}`);
 }
 
 export async function acceptAllPendingChanges(
@@ -1185,49 +1270,27 @@ export async function acceptAllPendingChanges(
   }
   requireUserId();
   if (pendingRequests.length === 0) return 0;
-  const shiftMap = new Map(shifts.map((s) => [s.id, s]));
-  const ops: BatchOp[] = [];
+  const shiftFallbackMap = new Map(shifts.map((s) => [s.id, s]));
+  let approvedCount = 0;
+  const touchedShifts = new Set<string>();
   for (const req of pendingRequests) {
-    const shift = shiftMap.get(req.shiftId);
-    ops.push({
-      kind: 'update',
-      ref: doc(db, 'scheduleChanges', req.id),
-      data: {
-        status: ApprovalStatus.APPROVED,
-        reviewedByUid: reviewerUid,
-        reviewedByName: reviewerName,
-        reviewNote: 'Approved via Accept All',
-        updatedAt: serverTimestamp(),
-      },
-    });
-    if (shift) {
-      ops.push({ kind: 'update', ref: doc(db, 'shifts', shift.id), data: buildShiftApprovalUpdates(req, shift) });
-    }
-    ops.push(
-      makeNotificationOp(
-        req.requesterUid,
-        'Schedule Change Approved',
-        `Your ${req.type.replace('_', ' ')} for ${req.shiftTitle} (${req.proposedDate} ${req.proposedStartTime}-${req.proposedEndTime}) was batch-approved by ${reviewerName}.`,
-        NotificationCategory.SHIFT_APPROVED,
-        req.shiftId,
+    if (touchedShifts.has(req.shiftId)) continue;
+    try {
+      await decideScheduleChange(
+        req,
+        shiftFallbackMap.get(req.shiftId),
+        ApprovalStatus.APPROVED,
         reviewerUid,
-      ),
-    );
-    if (req.proposedAssigneeUid && req.proposedAssigneeUid !== req.requesterUid) {
-      ops.push(
-        makeNotificationOp(
-          req.proposedAssigneeUid,
-          'Shift Reassigned to You',
-          `${req.shiftTitle} on ${req.proposedDate} (${req.proposedStartTime}-${req.proposedEndTime}) was approved for you by ${reviewerName}.`,
-          NotificationCategory.SHIFT_ASSIGNED,
-          req.shiftId,
-          reviewerUid,
-        ),
+        reviewerName,
+        'Approved via Accept All',
       );
+      touchedShifts.add(req.shiftId);
+      approvedCount += 1;
+    } catch {
+      // Skip items concurrently resolved or claiming an already-taken shift
     }
   }
-  await commitOpsInChunks(ops, OperationType.WRITE, 'scheduleChanges');
-  return pendingRequests.length;
+  return approvedCount;
 }
 
 // --- Shift Reports ---
@@ -1314,42 +1377,86 @@ export async function verifyOrFlagShiftReport(
     return;
   }
   requireUserId();
-  const ops: BatchOp[] = [
-    {
-      kind: 'update',
-      ref: doc(db, 'shiftReports', report.id),
-      data: { status, verifiedByUid: verifierUid, updatedAt: serverTimestamp() },
-    },
-  ];
-  if (status === ShiftReportStatus.VERIFIED && report.status !== ShiftReportStatus.VERIFIED) {
-    if (staffEntry) {
-      ops.push({
-        kind: 'update',
-        ref: doc(db, 'staffDirectory', staffEntry.uid),
-        data: { totalHoursWorked: round2(staffEntry.totalHoursWorked + report.workedHours), updatedAt: serverTimestamp() },
+  try {
+    await runTransaction(db, async (tx) => {
+      const repRef = doc(db, 'shiftReports', report.id);
+      const repSnap = await tx.get(repRef);
+      if (!repSnap.exists()) {
+        throw new Error('Shift report no longer exists.');
+      }
+      const repData = repSnap.data();
+      const liveStatus = parseShiftReportStatus(repData.status);
+      if (liveStatus === status) {
+        throw new Error('This shift report has already been marked with the requested status.');
+      }
+      const staffUid = asString(repData.staffUid, report.staffUid);
+      const shiftId = asString(repData.shiftId, report.shiftId);
+      const workedHours = asNumber(repData.workedHours, report.workedHours);
+      const shiftTitle = asString(repData.shiftTitle, report.shiftTitle);
+      const date = asString(repData.date, report.date);
+
+      const staffRef = staffUid ? doc(db, 'staffDirectory', staffUid) : null;
+      const shiftRef = shiftId ? doc(db, 'shifts', shiftId) : null;
+      const staffSnap = staffRef ? await tx.get(staffRef) : null;
+      const shiftSnap = shiftRef ? await tx.get(shiftRef) : null;
+
+      const wasVerified = liveStatus === ShiftReportStatus.VERIFIED;
+      const becomesVerified = status === ShiftReportStatus.VERIFIED;
+      const hoursDelta =
+        !wasVerified && becomesVerified
+          ? workedHours
+          : wasVerified && !becomesVerified
+            ? -workedHours
+            : 0;
+
+      tx.update(repRef, {
+        status,
+        verifiedByUid: verifierUid,
+        updatedAt: serverTimestamp(),
       });
-    }
-    if (linkedShift && linkedShift.status !== ShiftStatus.COMPLETED) {
-      ops.push({
-        kind: 'update',
-        ref: doc(db, 'shifts', linkedShift.id),
-        data: { status: ShiftStatus.COMPLETED, updatedAt: serverTimestamp() },
-      });
-    }
+
+      if (Math.abs(hoursDelta) > 0.001 && staffRef && staffSnap && staffSnap.exists()) {
+        const currentHours = asNumber(
+          staffSnap.data().totalHoursWorked,
+          staffEntry?.totalHoursWorked ?? 0,
+        );
+        const nextHours = Math.min(10000, Math.max(0, round2(currentHours + hoursDelta)));
+        tx.update(staffRef, {
+          totalHoursWorked: nextHours,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (
+        becomesVerified &&
+        shiftRef &&
+        shiftSnap &&
+        shiftSnap.exists() &&
+        parseShiftStatus(shiftSnap.data().status) !== ShiftStatus.COMPLETED
+      ) {
+        tx.update(shiftRef, {
+          status: ShiftStatus.COMPLETED,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const notif = makeNotificationOp(
+        staffUid,
+        becomesVerified ? 'Shift Report Verified' : 'Shift Report Flagged',
+        becomesVerified
+          ? `Your ${formatHours(workedHours)}h shift report for ${shiftTitle} (${date}) was verified.`
+          : `Your shift report for ${shiftTitle} (${date}) was flagged for review.`,
+        NotificationCategory.REPORT_VERIFIED,
+        shiftId,
+        verifierUid,
+      );
+      if (notif.kind === 'set') {
+        tx.set(notif.ref, notif.data);
+      }
+    });
+  } catch (e) {
+    handleFirestoreError(e, OperationType.UPDATE, `shiftReports/${report.id}`);
   }
-  ops.push(
-    makeNotificationOp(
-      report.staffUid,
-      status === ShiftReportStatus.VERIFIED ? 'Shift Report Verified' : 'Shift Report Flagged',
-      status === ShiftReportStatus.VERIFIED
-        ? `Your ${formatHours(report.workedHours)}h shift report for ${report.shiftTitle} (${report.date}) was verified.`
-        : `Your shift report for ${report.shiftTitle} (${report.date}) was flagged for review.`,
-      NotificationCategory.REPORT_VERIFIED,
-      report.shiftId,
-      verifierUid,
-    ),
-  );
-  await commitOpsInChunks(ops, OperationType.UPDATE, `shiftReports/${report.id}`);
 }
 
 // --- Notifications ---
@@ -1761,33 +1868,44 @@ export async function decideTimeOffRequest(
   }
   requireUserId();
   const isApproved = decision === ApprovalStatus.APPROVED;
-  await commitOpsInChunks(
-    [
-      {
-        kind: 'update',
-        ref: doc(db, 'timeOffRequests', req.id),
-        data: {
-          status: decision,
-          reviewedByUid: reviewerUid,
-          reviewedByName: reviewerName,
-          reviewNote: reviewNote.trim().slice(0, 300),
-          updatedAt: serverTimestamp(),
-        },
-      },
-      makeNotificationOp(
-        req.staffUid,
+  try {
+    await runTransaction(db, async (tx) => {
+      const reqRef = doc(db, 'timeOffRequests', req.id);
+      const reqSnap = await tx.get(reqRef);
+      if (!reqSnap.exists()) {
+        throw new Error('Time off request no longer exists.');
+      }
+      const data = reqSnap.data();
+      if (parseApprovalStatus(data.status) !== ApprovalStatus.PENDING) {
+        throw new Error('This time off request has already been resolved.');
+      }
+      const staffUid = asString(data.staffUid, req.staffUid);
+      const startDate = asString(data.startDate, req.startDate);
+      const endDate = asString(data.endDate, req.endDate);
+      tx.update(reqRef, {
+        status: decision,
+        reviewedByUid: reviewerUid,
+        reviewedByName: reviewerName,
+        reviewNote: reviewNote.trim().slice(0, 300),
+        updatedAt: serverTimestamp(),
+      });
+      const notif = makeNotificationOp(
+        staffUid,
         isApproved ? 'Time Off Approved' : 'Time Off Denied',
         isApproved
-          ? `Your time off request (${req.startDate} to ${req.endDate}) was approved by ${reviewerName}.`
-          : `Your time off request (${req.startDate} to ${req.endDate}) was denied by ${reviewerName}.${reviewNote.trim() ? ` Note: ${reviewNote.trim()}` : ''}`,
+          ? `Your time off request (${startDate} to ${endDate}) was approved by ${reviewerName}.`
+          : `Your time off request (${startDate} to ${endDate}) was denied by ${reviewerName}.${reviewNote.trim() ? ` Note: ${reviewNote.trim()}` : ''}`,
         isApproved ? NotificationCategory.TIME_OFF_APPROVED : NotificationCategory.TIME_OFF_DENIED,
         '',
         reviewerUid,
-      ),
-    ],
-    OperationType.UPDATE,
-    `timeOffRequests/${req.id}`,
-  );
+      );
+      if (notif.kind === 'set') {
+        tx.set(notif.ref, notif.data);
+      }
+    });
+  } catch (e) {
+    handleFirestoreError(e, OperationType.UPDATE, `timeOffRequests/${req.id}`);
+  }
 }
 
 // --- Team Roster, Roles & Sample Seeding ---

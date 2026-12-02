@@ -59,6 +59,13 @@ pub enum FirestoreTypedValue {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct FirestoreDocumentSnapshot {
+    pub doc_id: String,
+    pub fields: Map<String, Value>,
+    pub update_time: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum FirestoreWriteOp {
     Set {
         collection: String,
@@ -73,6 +80,16 @@ pub enum FirestoreWriteOp {
         fields: Map<String, Value>,
         mask_paths: Vec<String>,
         server_timestamp_fields: Vec<String>,
+        require_exists: bool,
+    },
+    UpdateMaskPreconditioned {
+        collection: String,
+        doc_id: String,
+        fields: Map<String, Value>,
+        mask_paths: Vec<String>,
+        server_timestamp_fields: Vec<String>,
+        numeric_increments: Vec<(String, f64)>,
+        precondition_update_time: Option<String>,
         require_exists: bool,
     },
     Delete {
@@ -341,6 +358,68 @@ pub fn write_op_to_commit_json(cfg: &FirebaseProjectConfig, op: &FirestoreWriteO
             }
             Value::Object(write_obj)
         }
+        FirestoreWriteOp::UpdateMaskPreconditioned {
+            collection,
+            doc_id,
+            fields,
+            mask_paths,
+            server_timestamp_fields,
+            numeric_increments,
+            precondition_update_time,
+            require_exists,
+        } => {
+            let doc_name = firestore_document_path(cfg, collection, doc_id);
+            let mut encoded_fields = Map::new();
+            for (k, v) in fields {
+                encoded_fields.insert(k.clone(), json_to_firestore_value(v));
+            }
+            let mut write_obj = Map::new();
+            write_obj.insert(
+                "update".to_string(),
+                serde_json::json!({
+                    "name": doc_name,
+                    "fields": encoded_fields,
+                }),
+            );
+            write_obj.insert(
+                "updateMask".to_string(),
+                serde_json::json!({ "fieldPaths": mask_paths }),
+            );
+            let mut transforms: Vec<Value> = server_timestamp_fields
+                .iter()
+                .map(|field| {
+                    serde_json::json!({
+                        "fieldPath": field,
+                        "setToServerValue": "REQUEST_TIME",
+                    })
+                })
+                .collect();
+            for (field, delta) in numeric_increments {
+                transforms.push(serde_json::json!({
+                    "fieldPath": field,
+                    "increment": { "doubleValue": delta },
+                }));
+            }
+            if !transforms.is_empty() {
+                write_obj.insert("updateTransforms".to_string(), Value::Array(transforms));
+            }
+            if let Some(ts) = precondition_update_time
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                write_obj.insert(
+                    "currentDocument".to_string(),
+                    serde_json::json!({ "updateTime": ts }),
+                );
+            } else if *require_exists {
+                write_obj.insert(
+                    "currentDocument".to_string(),
+                    serde_json::json!({ "exists": true }),
+                );
+            }
+            Value::Object(write_obj)
+        }
         FirestoreWriteOp::Delete { collection, doc_id } => {
             let doc_name = firestore_document_path(cfg, collection, doc_id);
             serde_json::json!({ "delete": doc_name })
@@ -395,6 +474,11 @@ pub fn map_firestore_rest_error(status: u16, body: &Value, context_path: &str) -
     }
     if status == 401 || raw_status == "UNAUTHENTICATED" {
         return "Session expired. Please sign in again to continue syncing.".to_string();
+    }
+    if status == 409 || raw_status == "FAILED_PRECONDITION" || raw_status == "ABORTED" {
+        return format!(
+            "Concurrent update conflict on {context_path}. Another action updated this record first; please refresh and retry ({raw_msg})."
+        );
     }
     if status == 429 || raw_status == "RESOURCE_EXHAUSTED" {
         return format!("Firestore quota or rate limit reached: {raw_msg}");
@@ -586,12 +670,12 @@ impl FirebaseRestClient {
         Ok(body["users"][0]["emailVerified"].as_bool().unwrap_or(false))
     }
 
-    pub async fn get_document(
+    pub async fn get_document_with_meta(
         &self,
         id_token: &str,
         collection: &str,
         doc_id: &str,
-    ) -> Result<Option<Map<String, Value>>, String> {
+    ) -> Result<Option<FirestoreDocumentSnapshot>, String> {
         let url = firestore_rest_url(&self.config, collection, Some(doc_id));
         let resp = self
             .http
@@ -617,7 +701,28 @@ impl FirebaseRestClient {
             ));
         }
 
-        Ok(Some(decode_firestore_fields(&payload)))
+        let update_time = payload
+            .get("updateTime")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string());
+
+        Ok(Some(FirestoreDocumentSnapshot {
+            doc_id: doc_id.to_string(),
+            fields: decode_firestore_fields(&payload),
+            update_time,
+        }))
+    }
+
+    pub async fn get_document(
+        &self,
+        id_token: &str,
+        collection: &str,
+        doc_id: &str,
+    ) -> Result<Option<Map<String, Value>>, String> {
+        Ok(self
+            .get_document_with_meta(id_token, collection, doc_id)
+            .await?
+            .map(|snap| snap.fields))
     }
 
     pub async fn list_collection(
@@ -943,5 +1048,32 @@ mod tests {
         assert!(id_a.starts_with("shift_"));
         assert!(id_a.len() <= 128);
         assert!(id_a.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-'));
+    }
+
+    #[test]
+    fn builds_preconditioned_commit_with_update_time_and_increment() {
+        let cfg = load_embedded_firebase_config().unwrap();
+        let mut fields = Map::new();
+        fields.insert("status".to_string(), Value::String("verified".to_string()));
+        let op = FirestoreWriteOp::UpdateMaskPreconditioned {
+            collection: "staffDirectory".to_string(),
+            doc_id: "u1".to_string(),
+            fields,
+            mask_paths: vec!["status".to_string()],
+            server_timestamp_fields: vec!["updatedAt".to_string()],
+            numeric_increments: vec![("totalHoursWorked".to_string(), 8.0)],
+            precondition_update_time: Some("2026-12-01T10:00:00Z".to_string()),
+            require_exists: true,
+        };
+        let payload = build_commit_request_body(&cfg, &[op]);
+        let write = &payload["writes"][0];
+        assert_eq!(
+            write["currentDocument"]["updateTime"].as_str(),
+            Some("2026-12-01T10:00:00Z")
+        );
+        assert_eq!(
+            write["updateTransforms"][1]["increment"]["doubleValue"].as_f64(),
+            Some(8.0)
+        );
     }
 }

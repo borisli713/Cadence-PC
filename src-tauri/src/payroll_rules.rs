@@ -8,6 +8,7 @@ use tauri_plugin_dialog::{DialogExt, FilePath};
 
 use crate::fairness::parse_time_to_minutes;
 use crate::models::{Shift, ShiftReport, ShiftReportStatus, ShiftStatus, StaffDirectoryEntry};
+use crate::reports::csv_escape;
 use crate::workspace_cache::WorkspaceCacheState;
 
 pub const DEFAULT_OVERTIME_THRESHOLD_HOURS: f64 = 40.0;
@@ -263,13 +264,11 @@ pub fn render_payroll_breakdown_csv(report: &PayrollBreakdownReport) -> String {
             .to_string(),
     ];
     for row in &report.staff_lines {
-        let safe_name = row.display_name.replace('"', "\"\"");
-        let safe_dept = row.department.replace('"', "\"\"");
         lines.push(format!(
-            "{},\"{}\",\"{}\",{:.2},{:.2},{:.2},{:.2},{:.2},{:.2}",
-            row.uid,
-            safe_name,
-            safe_dept,
+            "{},{},{},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2}",
+            csv_escape(&row.uid),
+            csv_escape(&row.display_name),
+            csv_escape(&row.department),
             row.regular_hours,
             row.overtime_hours,
             row.night_hours,
@@ -388,5 +387,31 @@ mod tests {
         assert_eq!(line.weekend_hours, 8.0);
         // 40*24 + 4*24*1.5 + 8*3 + 8*2.5 = 960 + 144 + 24 + 20 = 1148
         assert_eq!(line.estimated_gross_pay, 1148.0);
+    }
+
+    #[test]
+    fn payroll_csv_neutralizes_formula_injection_across_text_fields() {
+        let report = PayrollBreakdownReport {
+            policy: PayrollPolicyConfig::default(),
+            total_regular_hours: 8.0,
+            total_overtime_hours: 0.0,
+            total_night_hours: 0.0,
+            total_weekend_hours: 0.0,
+            total_estimated_payroll: 192.0,
+            staff_lines: vec![StaffPayrollLine {
+                uid: "=1+1".to_string(),
+                display_name: "@IMPORTXML".to_string(),
+                department: "+Ops".to_string(),
+                regular_hours: 8.0,
+                overtime_hours: 0.0,
+                night_hours: 0.0,
+                weekend_hours: 0.0,
+                total_credit_hours: 8.0,
+                estimated_gross_pay: 192.0,
+            }],
+            department_summaries: vec![],
+        };
+        let csv = render_payroll_breakdown_csv(&report);
+        assert!(csv.contains("\"'=1+1\",\"'@IMPORTXML\",\"'+Ops\""));
     }
 }

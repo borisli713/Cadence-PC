@@ -313,7 +313,8 @@
         },
         "proposedAssigneeUid": {
           "type": "string",
-          "maxLength": 128
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$"
         },
         "proposedAssigneeName": {
           "type": "string",
@@ -330,7 +331,8 @@
         },
         "reviewedByUid": {
           "type": "string",
-          "maxLength": 128
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$"
         },
         "reviewedByName": {
           "type": "string",
@@ -386,7 +388,8 @@
         },
         "shiftId": {
           "type": "string",
-          "maxLength": 128
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$"
         },
         "shiftTitle": {
           "type": "string",
@@ -442,7 +445,8 @@
         },
         "verifiedByUid": {
           "type": "string",
-          "maxLength": 128
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$"
         },
         "createdAt": {
           "type": "string",
@@ -512,7 +516,8 @@
         },
         "relatedShiftId": {
           "type": "string",
-          "maxLength": 128
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$"
         },
         "isRead": {
           "type": "boolean"

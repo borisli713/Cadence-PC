@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime};
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -17,7 +17,6 @@ use crate::models::ExternalOAuthResult;
 const EMBEDDED_FIREBASE_CONFIG: &str = include_str!("../../firebase-applet-config.json");
 const GOOGLE_AUTH_ENDPOINT: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_ENDPOINT: &str = "https://oauth2.googleapis.com/token";
-static SESSION_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DesktopOAuthClientConfig {
@@ -114,13 +113,16 @@ pub fn resolve_desktop_oauth_client() -> Option<DesktopOAuthClientConfig> {
     }
 }
 
-fn generate_state_token() -> String {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let seq = SESSION_COUNTER.fetch_add(1, Ordering::SeqCst);
-    format!("cadence_{:x}_{:x}", nanos, seq)
+fn crypto_random_bytes<const N: usize>() -> Result<[u8; N], String> {
+    let mut buf = [0u8; N];
+    getrandom::getrandom(&mut buf)
+        .map_err(|e| format!("Failed to generate cryptographically secure random bytes: {e}"))?;
+    Ok(buf)
+}
+
+fn generate_state_token() -> Result<String, String> {
+    let bytes = crypto_random_bytes::<32>()?;
+    Ok(format!("cadence_{}", base64url_encode(&bytes)))
 }
 
 pub fn sha256_digest(data: &[u8]) -> [u8; 32] {
@@ -262,15 +264,9 @@ fn base64url_decode_str(input: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-fn generate_pkce_verifier() -> String {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let seq = SESSION_COUNTER.fetch_add(1, Ordering::SeqCst);
-    let seed = format!("cadence_pkce_{}_{}_{}", nanos, seq, std::process::id());
-    let digest = sha256_digest(seed.as_bytes());
-    base64url_encode(&digest)
+fn generate_pkce_verifier() -> Result<String, String> {
+    let bytes = crypto_random_bytes::<32>()?;
+    Ok(base64url_encode(&bytes))
 }
 
 pub fn pkce_s256_challenge(verifier: &str) -> String {
@@ -736,14 +732,28 @@ fn build_auth_bridge_html(port: u16, expected_state: &str, firebase_json: &str) 
         .replace("__PORT__", &port.to_string())
 }
 
+fn is_allowed_loopback_origin(origin: &str, port: u16) -> bool {
+    let trimmed = origin.trim();
+    trimmed == format!("http://localhost:{port}")
+        || trimmed == format!("http://127.0.0.1:{port}")
+        || trimmed == format!("http://[::1]:{port}")
+}
+
 fn send_http_response(
     stream: &mut TcpStream,
     status_line: &str,
     content_type: &str,
     body: &str,
+    allowed_origin: Option<&str>,
 ) {
+    let cors_headers = match allowed_origin {
+        Some(origin) => format!(
+            "Access-Control-Allow-Origin: {origin}\r\nVary: Origin\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+        ),
+        None => "Vary: Origin\r\n".to_string(),
+    };
     let response = format!(
-        "HTTP/1.1 {status_line}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Headers: Content-Type\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
+        "HTTP/1.1 {status_line}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\n{cors_headers}X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
         body.len()
     );
     let _ = stream.write_all(response.as_bytes());
@@ -775,27 +785,59 @@ fn handle_http_connection(
     let path = parts.next().unwrap_or("/");
 
     let mut content_length: usize = 0;
+    let mut request_origin: Option<String> = None;
     loop {
         let mut header_line = String::new();
         let n = reader.read_line(&mut header_line).unwrap_or(0);
         if n == 0 || header_line == "\r\n" || header_line == "\n" {
             break;
         }
-        let lower = header_line.to_ascii_lowercase();
-        if let Some(val) = lower.strip_prefix("content-length:") {
-            content_length = val.trim().parse::<usize>().unwrap_or(0).min(65536);
+        if let Some((name, val)) = header_line.split_once(':') {
+            let lower_name = name.trim().to_ascii_lowercase();
+            let clean_val = val.trim();
+            if lower_name == "content-length" {
+                content_length = clean_val.parse::<usize>().unwrap_or(0).min(65536);
+            } else if lower_name == "origin" && !clean_val.is_empty() {
+                request_origin = Some(clean_val.to_string());
+            }
         }
+    }
+
+    let allowed_origin = request_origin
+        .as_deref()
+        .filter(|orig| is_allowed_loopback_origin(orig, port));
+    if request_origin.is_some() && allowed_origin.is_none() {
+        send_http_response(
+            &mut stream,
+            "403 Forbidden",
+            "text/plain",
+            "Origin not allowed",
+            None,
+        );
+        return false;
     }
 
     let mut body_bytes = vec![0u8; content_length];
     if content_length > 0 && reader.read_exact(&mut body_bytes).is_err() {
-        send_http_response(&mut stream, "400 Bad Request", "text/plain", "Bad body");
+        send_http_response(
+            &mut stream,
+            "400 Bad Request",
+            "text/plain",
+            "Bad body",
+            allowed_origin,
+        );
         return false;
     }
     let body_str = String::from_utf8_lossy(&body_bytes).to_string();
 
     if method == "OPTIONS" {
-        send_http_response(&mut stream, "204 No Content", "text/plain", "");
+        send_http_response(
+            &mut stream,
+            "204 No Content",
+            "text/plain",
+            "",
+            allowed_origin,
+        );
         return false;
     }
 
@@ -807,7 +849,13 @@ fn handle_http_connection(
             .unwrap_or(false);
         if !state_ok {
             let html = build_callback_complete_html(Some("Invalid OAuth state parameter."));
-            send_http_response(&mut stream, "400 Bad Request", "text/html; charset=utf-8", &html);
+            send_http_response(
+                &mut stream,
+                "400 Bad Request",
+                "text/html; charset=utf-8",
+                &html,
+                allowed_origin,
+            );
             return false;
         }
         if let Some(err) = params.get("error") {
@@ -817,31 +865,61 @@ fn handle_http_connection(
                 format!("Google sign-in returned error: {err}")
             };
             let html = build_callback_complete_html(Some(&msg));
-            send_http_response(&mut stream, "200 OK", "text/html; charset=utf-8", &html);
+            send_http_response(
+                &mut stream,
+                "200 OK",
+                "text/html; charset=utf-8",
+                &html,
+                allowed_origin,
+            );
             let _ = sender.send(ServerEvent::Failed(msg));
             return true;
         }
         if let Some(code) = params.get("code").filter(|c| !c.trim().is_empty()) {
             let html = build_callback_complete_html(None);
-            send_http_response(&mut stream, "200 OK", "text/html; charset=utf-8", &html);
+            send_http_response(
+                &mut stream,
+                "200 OK",
+                "text/html; charset=utf-8",
+                &html,
+                allowed_origin,
+            );
             let _ = sender.send(ServerEvent::AuthCode(code.clone()));
             return true;
         }
         let html = build_callback_complete_html(Some("Authorization code missing in callback."));
-        send_http_response(&mut stream, "400 Bad Request", "text/html; charset=utf-8", &html);
+        send_http_response(
+            &mut stream,
+            "400 Bad Request",
+            "text/html; charset=utf-8",
+            &html,
+            allowed_origin,
+        );
         return false;
     }
 
     if method == "GET" && path.starts_with("/auth") {
         let html = build_auth_bridge_html(port, expected_state, EMBEDDED_FIREBASE_CONFIG);
-        send_http_response(&mut stream, "200 OK", "text/html; charset=utf-8", &html);
+        send_http_response(
+            &mut stream,
+            "200 OK",
+            "text/html; charset=utf-8",
+            &html,
+            allowed_origin,
+        );
         return false;
     }
 
     if method == "POST" && path == "/complete" {
         match serde_json::from_str::<OAuthCallbackPayload>(&body_str) {
             Ok(payload) if payload.state == expected_state && !payload.id_token.trim().is_empty() => {
-                send_http_response(&mut stream, "200 OK", "application/json", r#"{"ok":true}"#);
+                send_http_response(
+                    &mut stream,
+                    "200 OK",
+                    "application/json",
+                    r#"{"ok":true}"#,
+                    allowed_origin,
+                );
                 let _ = sender.send(ServerEvent::Completed(ExternalOAuthResult {
                     id_token: payload.id_token,
                     access_token: payload.access_token,
@@ -856,6 +934,7 @@ fn handle_http_connection(
                     "400 Bad Request",
                     "application/json",
                     r#"{"ok":false,"error":"Invalid OAuth state or missing token"}"#,
+                    allowed_origin,
                 );
                 return false;
             }
@@ -865,7 +944,13 @@ fn handle_http_connection(
     if method == "POST" && path == "/cancel" {
         if let Ok(payload) = serde_json::from_str::<CancelPayload>(&body_str) {
             if payload.state == expected_state {
-                send_http_response(&mut stream, "200 OK", "application/json", r#"{"ok":true}"#);
+                send_http_response(
+                    &mut stream,
+                    "200 OK",
+                    "application/json",
+                    r#"{"ok":true}"#,
+                    allowed_origin,
+                );
                 let _ = sender.send(ServerEvent::Failed(
                     payload
                         .reason
@@ -874,11 +959,23 @@ fn handle_http_connection(
                 return true;
             }
         }
-        send_http_response(&mut stream, "400 Bad Request", "text/plain", "Invalid state");
+        send_http_response(
+            &mut stream,
+            "400 Bad Request",
+            "text/plain",
+            "Invalid state",
+            allowed_origin,
+        );
         return false;
     }
 
-    send_http_response(&mut stream, "404 Not Found", "text/plain", "Not Found");
+    send_http_response(
+        &mut stream,
+        "404 Not Found",
+        "text/plain",
+        "Not Found",
+        allowed_origin,
+    );
     false
 }
 
@@ -907,7 +1004,7 @@ pub async fn start_external_google_login(
         let _ = l6.set_nonblocking(true);
     }
 
-    let expected_state = generate_state_token();
+    let expected_state = generate_state_token()?;
     let cancel_flag = Arc::new(AtomicBool::new(false));
     flow_state.register_active(Arc::clone(&cancel_flag));
 
@@ -955,7 +1052,7 @@ pub async fn start_external_google_login(
 
     let desktop_oauth = resolve_desktop_oauth_client();
     let redirect_uri = format!("http://127.0.0.1:{}/callback", port);
-    let pkce_verifier = generate_pkce_verifier();
+    let pkce_verifier = generate_pkce_verifier()?;
 
     let launch_url = if let Some(ref cfg) = desktop_oauth {
         let challenge = pkce_s256_challenge(&pkce_verifier);
@@ -1021,10 +1118,26 @@ mod tests {
 
     #[test]
     fn generates_unique_state_tokens() {
-        let a = generate_state_token();
-        let b = generate_state_token();
+        let a = generate_state_token().expect("CSPRNG state token A");
+        let b = generate_state_token().expect("CSPRNG state token B");
         assert_ne!(a, b);
         assert!(a.starts_with("cadence_"));
+        assert!(a.len() >= 48);
+
+        let v1 = generate_pkce_verifier().expect("CSPRNG PKCE verifier 1");
+        let v2 = generate_pkce_verifier().expect("CSPRNG PKCE verifier 2");
+        assert_ne!(v1, v2);
+        assert!(v1.len() >= 43);
+    }
+
+    #[test]
+    fn restricts_cors_to_bound_loopback_origins() {
+        assert!(is_allowed_loopback_origin("http://localhost:51234", 51234));
+        assert!(is_allowed_loopback_origin("http://127.0.0.1:51234", 51234));
+        assert!(is_allowed_loopback_origin("http://[::1]:51234", 51234));
+        assert!(!is_allowed_loopback_origin("http://localhost:9999", 51234));
+        assert!(!is_allowed_loopback_origin("https://evil.example", 51234));
+        assert!(!is_allowed_loopback_origin("*", 51234));
     }
 
     #[test]

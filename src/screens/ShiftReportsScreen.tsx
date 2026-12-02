@@ -21,6 +21,7 @@ import {
   WorkspaceUiData,
 } from '../types/cadence';
 import { invokeSaveReportsCsv } from '../utils/tauriBridge';
+import { escapeCsvCell } from '../utils/csv';
 import { useI18n } from '../i18n/I18nContext';
 import {
   EmptyStatePanel,
@@ -205,15 +206,15 @@ export function ShiftReportsScreen({
                     'Date,Staff,Department,Shift,Start,End,BreakMin,WorkedHours,Status',
                     ...filteredReports.map((r) =>
                       [
-                        r.date,
-                        `"${r.staffName.replace(/"/g, '""')}"`,
-                        `"${r.department.replace(/"/g, '""')}"`,
-                        `"${r.shiftTitle.replace(/"/g, '""')}"`,
-                        r.actualStartTime,
-                        r.actualEndTime,
-                        r.breakMinutes,
-                        r.workedHours.toFixed(2),
-                        r.status,
+                        escapeCsvCell(r.date),
+                        escapeCsvCell(r.staffName),
+                        escapeCsvCell(r.department),
+                        escapeCsvCell(r.shiftTitle),
+                        escapeCsvCell(r.actualStartTime),
+                        escapeCsvCell(r.actualEndTime),
+                        escapeCsvCell(r.breakMinutes),
+                        escapeCsvCell(r.workedHours.toFixed(2)),
+                        escapeCsvCell(r.status),
                       ].join(','),
                     ),
                   ].join('\n');

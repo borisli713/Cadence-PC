@@ -22,6 +22,7 @@ import {
   invokeSaveTeamHoursCsv,
   isTauriDesktop,
 } from '../utils/tauriBridge';
+import { escapeCsvCell } from '../utils/csv';
 import { StaffHoursBalanceChart } from '../components/StaffHoursBalanceChart';
 import {
   EmptyStatePanel,
@@ -147,13 +148,13 @@ export function TeamHoursScreen({
                     'Name,Department,Role,LoggedHours,ScheduledHours,TargetHours,Utilization%',
                     ...sortedStaff.map(({ member, scheduled, target, ratio }) =>
                       [
-                        `"${member.displayName.replace(/"/g, '""')}"`,
-                        `"${member.department.replace(/"/g, '""')}"`,
-                        member.role,
-                        member.totalHoursWorked.toFixed(2),
-                        scheduled.toFixed(2),
-                        target.toFixed(1),
-                        `${Math.round(ratio * 100)}%`,
+                        escapeCsvCell(member.displayName),
+                        escapeCsvCell(member.department),
+                        escapeCsvCell(member.role),
+                        escapeCsvCell(member.totalHoursWorked.toFixed(2)),
+                        escapeCsvCell(scheduled.toFixed(2)),
+                        escapeCsvCell(target.toFixed(1)),
+                        escapeCsvCell(`${Math.round(ratio * 100)}%`),
                       ].join(','),
                     ),
                   ].join('\n');

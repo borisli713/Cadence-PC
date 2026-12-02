@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
@@ -6,13 +6,15 @@ use serde_json::{Map, Value};
 
 use crate::approvals::{
     plan_accept_all_changes, plan_schedule_change_decision, plan_time_off_decision,
+    validate_schedule_change_decision,
 };
 use crate::fairness::{
     build_fairness_arrangement_plan, build_open_shift_assignment_plan, compute_shift_hours,
     default_week_slots, generate_weekly_fairness_schedule,
 };
 use crate::firebase_client::{
-    generate_firestore_id, parse_user_role_str, FirebaseRestClient, FirestoreWriteOp,
+    generate_firestore_id, parse_approval_status_str, parse_shift_status_str, parse_user_role_str,
+    FirebaseRestClient, FirestoreDocumentSnapshot, FirestoreWriteOp,
 };
 use crate::models::{
     ApprovalStatus, FairnessArrangementItem, GeneratedShiftSpec, NotificationCategory,
@@ -81,6 +83,152 @@ fn parse_profile_from_fields(
         department: map_str(fields, "department", "Operations"),
         weekly_hours_target: map_f64(fields, "weeklyHoursTarget", 40.0),
         push_notifications_enabled: map_bool(fields, "pushNotificationsEnabled", true),
+    }
+}
+
+fn map_i32(map: &Map<String, Value>, key: &str, fallback: i32) -> i32 {
+    map.get(key)
+        .and_then(|v| {
+            v.as_i64()
+                .map(|n| n.clamp(i32::MIN as i64, i32::MAX as i64) as i32)
+                .or_else(|| {
+                    v.as_f64()
+                        .filter(|f| f.is_finite())
+                        .map(|f| f.round() as i32)
+                })
+        })
+        .unwrap_or(fallback)
+}
+
+fn map_str_vec(map: &Map<String, Value>, key: &str) -> Vec<String> {
+    map.get(key)
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|item| item.as_str().map(|s| s.to_string()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn parse_schedule_change_type_str(value: &str) -> ScheduleChangeType {
+    match value {
+        "swap" => ScheduleChangeType::Swap,
+        "drop" => ScheduleChangeType::Drop,
+        "claim" => ScheduleChangeType::Claim,
+        _ => ScheduleChangeType::TimeChange,
+    }
+}
+
+fn parse_shift_report_status_str(value: &str) -> ShiftReportStatus {
+    match value {
+        "verified" => ShiftReportStatus::Verified,
+        "flagged" => ShiftReportStatus::Flagged,
+        _ => ShiftReportStatus::Submitted,
+    }
+}
+
+fn parse_shift_from_fields(shift_id: &str, fields: &Map<String, Value>) -> Shift {
+    let status_str = map_str(fields, "status", "scheduled");
+    Shift {
+        id: map_str(fields, "id", shift_id),
+        title: map_str(fields, "title", ""),
+        department: map_str(fields, "department", "Operations"),
+        date: map_str(fields, "date", ""),
+        start_time: map_str(fields, "startTime", "09:00"),
+        end_time: map_str(fields, "endTime", "17:00"),
+        duration_hours: map_f64(fields, "durationHours", 0.0),
+        assigned_uid: map_str(fields, "assignedUid", ""),
+        assigned_name: map_str(fields, "assignedName", ""),
+        candidate_uids: map_str_vec(fields, "candidateUids"),
+        status: parse_shift_status_str(&status_str),
+        visibility: map_str(fields, "visibility", "team"),
+        fairness_note: map_str(fields, "fairnessNote", ""),
+        created_by: map_str(fields, "createdBy", ""),
+    }
+}
+
+fn parse_schedule_change_from_fields(
+    req_id: &str,
+    fields: &Map<String, Value>,
+) -> ScheduleChangeRequest {
+    let type_str = map_str(fields, "type", "time_change");
+    let status_str = map_str(fields, "status", "pending");
+    ScheduleChangeRequest {
+        id: map_str(fields, "id", req_id),
+        shift_id: map_str(fields, "shiftId", ""),
+        shift_title: map_str(fields, "shiftTitle", ""),
+        requester_uid: map_str(fields, "requesterUid", ""),
+        requester_name: map_str(fields, "requesterName", ""),
+        request_type: parse_schedule_change_type_str(&type_str),
+        current_date: map_str(fields, "currentDate", ""),
+        current_start_time: map_str(fields, "currentStartTime", ""),
+        current_end_time: map_str(fields, "currentEndTime", ""),
+        proposed_date: map_str(fields, "proposedDate", ""),
+        proposed_start_time: map_str(fields, "proposedStartTime", ""),
+        proposed_end_time: map_str(fields, "proposedEndTime", ""),
+        proposed_assignee_uid: map_str(fields, "proposedAssigneeUid", ""),
+        proposed_assignee_name: map_str(fields, "proposedAssigneeName", ""),
+        reason: map_str(fields, "reason", ""),
+        status: parse_approval_status_str(&status_str),
+        reviewed_by_uid: map_str(fields, "reviewedByUid", ""),
+        reviewed_by_name: map_str(fields, "reviewedByName", ""),
+        review_note: map_str(fields, "reviewNote", ""),
+    }
+}
+
+fn parse_shift_report_from_fields(report_id: &str, fields: &Map<String, Value>) -> ShiftReport {
+    let status_str = map_str(fields, "status", "submitted");
+    ShiftReport {
+        id: map_str(fields, "id", report_id),
+        shift_id: map_str(fields, "shiftId", ""),
+        shift_title: map_str(fields, "shiftTitle", ""),
+        staff_uid: map_str(fields, "staffUid", ""),
+        staff_name: map_str(fields, "staffName", ""),
+        department: map_str(fields, "department", "Operations"),
+        date: map_str(fields, "date", ""),
+        actual_start_time: map_str(fields, "actualStartTime", "09:00"),
+        actual_end_time: map_str(fields, "actualEndTime", "17:00"),
+        break_minutes: map_i32(fields, "breakMinutes", 0),
+        worked_hours: map_f64(fields, "workedHours", 0.0),
+        handoff_notes: map_str(fields, "handoffNotes", ""),
+        status: parse_shift_report_status_str(&status_str),
+        verified_by_uid: map_str(fields, "verifiedByUid", ""),
+    }
+}
+
+fn parse_staff_entry_from_fields(
+    uid: &str,
+    fields: &Map<String, Value>,
+) -> StaffDirectoryEntry {
+    let role_str = map_str(fields, "role", "staff");
+    StaffDirectoryEntry {
+        uid: map_str(fields, "uid", uid),
+        display_name: map_str(fields, "displayName", "Team Member"),
+        role: parse_user_role_str(&role_str),
+        department: map_str(fields, "department", "Operations"),
+        total_hours_worked: map_f64(fields, "totalHoursWorked", 0.0),
+        scheduled_hours_this_week: map_f64(fields, "scheduledHoursThisWeek", 0.0),
+        weekly_hours_target: map_f64(fields, "weeklyHoursTarget", 40.0),
+        last_assigned_at: map_str(fields, "lastAssignedAt", ""),
+        is_sample_roster: map_bool(fields, "isSampleRoster", false),
+    }
+}
+
+fn parse_time_off_from_fields(req_id: &str, fields: &Map<String, Value>) -> TimeOffRequest {
+    let status_str = map_str(fields, "status", "pending");
+    TimeOffRequest {
+        id: map_str(fields, "id", req_id),
+        staff_uid: map_str(fields, "staffUid", ""),
+        staff_name: map_str(fields, "staffName", ""),
+        department: map_str(fields, "department", "Operations"),
+        start_date: map_str(fields, "startDate", ""),
+        end_date: map_str(fields, "endDate", ""),
+        reason: map_str(fields, "reason", ""),
+        status: parse_approval_status_str(&status_str),
+        reviewed_by_uid: map_str(fields, "reviewedByUid", ""),
+        reviewed_by_name: map_str(fields, "reviewedByName", ""),
+        review_note: map_str(fields, "reviewNote", ""),
     }
 }
 
@@ -740,7 +888,7 @@ pub fn writes_for_submit_schedule_change(
         doc_id: change_id.to_string(),
         fields,
         server_timestamp_fields: vec!["createdAt".to_string(), "updatedAt".to_string()],
-        require_not_exists: false,
+        require_not_exists: true,
     }];
 
     if *request_type != ScheduleChangeType::Claim && shift.assigned_uid == requester_uid {
@@ -762,14 +910,19 @@ pub fn writes_for_submit_schedule_change(
     Ok(writes)
 }
 
-pub fn writes_for_schedule_change_decision(
+#[allow(clippy::too_many_arguments)]
+pub fn writes_for_schedule_change_decision_with_preconditions(
     req: &ScheduleChangeRequest,
     linked_shift: Option<&Shift>,
+    req_update_time: Option<&str>,
+    shift_update_time: Option<&str>,
     decision: ApprovalStatus,
     reviewer_uid: &str,
     reviewer_name: &str,
     review_note: &str,
-) -> Vec<FirestoreWriteOp> {
+) -> Result<Vec<FirestoreWriteOp>, String> {
+    validate_schedule_change_decision(req, linked_shift, &decision)?;
+
     let plan = plan_schedule_change_decision(
         req,
         linked_shift,
@@ -797,7 +950,7 @@ pub fn writes_for_schedule_change_decision(
         Value::String(clamp_str(&plan.review_note, MAX_REVIEW_NOTE)),
     );
 
-    let mut writes = vec![FirestoreWriteOp::UpdateMask {
+    let mut writes = vec![FirestoreWriteOp::UpdateMaskPreconditioned {
         collection: "scheduleChanges".to_string(),
         doc_id: plan.request_id.clone(),
         fields: req_fields,
@@ -808,6 +961,8 @@ pub fn writes_for_schedule_change_decision(
             "reviewNote".to_string(),
         ],
         server_timestamp_fields: vec!["updatedAt".to_string()],
+        numeric_increments: Vec::new(),
+        precondition_update_time: req_update_time.map(|s| s.to_string()),
         require_exists: true,
     }];
 
@@ -834,7 +989,7 @@ pub fn writes_for_schedule_change_decision(
             Value::String(clamp_str(&patch.fairness_note, MAX_FAIRNESS_NOTE)),
         );
 
-        writes.push(FirestoreWriteOp::UpdateMask {
+        writes.push(FirestoreWriteOp::UpdateMaskPreconditioned {
             collection: "shifts".to_string(),
             doc_id: patch.shift_id,
             fields: s_fields,
@@ -849,6 +1004,8 @@ pub fn writes_for_schedule_change_decision(
                 "fairnessNote".to_string(),
             ],
             server_timestamp_fields: vec!["updatedAt".to_string()],
+            numeric_increments: Vec::new(),
+            precondition_update_time: shift_update_time.map(|s| s.to_string()),
             require_exists: true,
         });
     } else if decision == ApprovalStatus::Denied {
@@ -863,12 +1020,14 @@ pub fn writes_for_schedule_change_decision(
                 "status".to_string(),
                 Value::String(restored.as_str().to_string()),
             );
-            writes.push(FirestoreWriteOp::UpdateMask {
+            writes.push(FirestoreWriteOp::UpdateMaskPreconditioned {
                 collection: "shifts".to_string(),
                 doc_id: shift.id.clone(),
                 fields: s_fields,
                 mask_paths: vec!["status".to_string()],
                 server_timestamp_fields: vec!["updatedAt".to_string()],
+                numeric_increments: Vec::new(),
+                precondition_update_time: shift_update_time.map(|s| s.to_string()),
                 require_exists: true,
             });
         }
@@ -887,7 +1046,65 @@ pub fn writes_for_schedule_change_decision(
         ));
     }
 
-    writes
+    Ok(writes)
+}
+
+pub fn writes_for_schedule_change_decision(
+    req: &ScheduleChangeRequest,
+    linked_shift: Option<&Shift>,
+    decision: ApprovalStatus,
+    reviewer_uid: &str,
+    reviewer_name: &str,
+    review_note: &str,
+) -> Vec<FirestoreWriteOp> {
+    writes_for_schedule_change_decision_with_preconditions(
+        req,
+        linked_shift,
+        None,
+        None,
+        decision,
+        reviewer_uid,
+        reviewer_name,
+        review_note,
+    )
+    .unwrap_or_default()
+}
+
+pub fn writes_for_accept_all_with_preconditions(
+    pending_requests: &[(ScheduleChangeRequest, Option<String>)],
+    shifts_by_id: &HashMap<String, (Shift, Option<String>)>,
+    reviewer_uid: &str,
+    reviewer_name: &str,
+) -> (usize, Vec<FirestoreWriteOp>) {
+    let mut writes = Vec::new();
+    let mut approved = 0usize;
+    let mut touched_shifts: HashSet<String> = HashSet::new();
+
+    for (req, req_update_time) in pending_requests {
+        if req.status != ApprovalStatus::Pending || touched_shifts.contains(&req.shift_id) {
+            continue;
+        }
+        let linked = shifts_by_id.get(&req.shift_id);
+        let shift_ref = linked.map(|(s, _)| s);
+        let shift_ts = linked.and_then(|(_, ts)| ts.as_deref());
+
+        if let Ok(req_writes) = writes_for_schedule_change_decision_with_preconditions(
+            req,
+            shift_ref,
+            req_update_time.as_deref(),
+            shift_ts,
+            ApprovalStatus::Approved,
+            reviewer_uid,
+            reviewer_name,
+            "Approved via Accept All",
+        ) {
+            touched_shifts.insert(req.shift_id.clone());
+            approved += 1;
+            writes.extend(req_writes);
+        }
+    }
+
+    (approved, writes)
 }
 
 pub fn writes_for_accept_all(
@@ -904,24 +1121,35 @@ pub fn writes_for_accept_all(
         "Approved via Accept All",
     );
     let mut writes = Vec::new();
-    let req_map: std::collections::HashMap<&str, &ScheduleChangeRequest> =
+    let req_map: HashMap<&str, &ScheduleChangeRequest> =
         pending_requests.iter().map(|r| (r.id.as_str(), r)).collect();
+    let mut touched_shifts: HashSet<String> = HashSet::new();
+    let mut approved_count = 0usize;
 
     for decision in &plan.decisions {
         if let Some(req) = req_map.get(decision.request_id.as_str()) {
+            if touched_shifts.contains(&req.shift_id) {
+                continue;
+            }
             let linked = shifts.iter().find(|s| s.id == req.shift_id);
-            writes.extend(writes_for_schedule_change_decision(
+            if let Ok(w) = writes_for_schedule_change_decision_with_preconditions(
                 req,
                 linked,
+                None,
+                None,
                 ApprovalStatus::Approved,
                 reviewer_uid,
                 reviewer_name,
                 "Approved via Accept All",
-            ));
+            ) {
+                touched_shifts.insert(req.shift_id.clone());
+                approved_count += 1;
+                writes.extend(w);
+            }
         }
     }
 
-    (plan.approved_count, writes)
+    (approved_count, writes)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1004,13 +1232,20 @@ pub fn writes_for_submit_shift_report(
     }])
 }
 
-pub fn writes_for_report_review(
+#[allow(clippy::too_many_arguments)]
+pub fn writes_for_report_review_with_preconditions(
     report: &ShiftReport,
     next_status: ShiftReportStatus,
     verifier_uid: &str,
     staff_entry: Option<&StaffDirectoryEntry>,
     linked_shift: Option<&Shift>,
-) -> Vec<FirestoreWriteOp> {
+    report_update_time: Option<&str>,
+    staff_update_time: Option<&str>,
+    shift_update_time: Option<&str>,
+) -> Result<Vec<FirestoreWriteOp>, String> {
+    if report.status == next_status {
+        return Err("This shift report has already been marked with the requested status.".to_string());
+    }
     let plan = plan_report_review(report, next_status, verifier_uid, staff_entry, linked_shift);
 
     let mut rep_fields = Map::new();
@@ -1023,12 +1258,14 @@ pub fn writes_for_report_review(
         Value::String(plan.verified_by_uid.clone()),
     );
 
-    let mut writes = vec![FirestoreWriteOp::UpdateMask {
+    let mut writes = vec![FirestoreWriteOp::UpdateMaskPreconditioned {
         collection: "shiftReports".to_string(),
         doc_id: plan.report_id.clone(),
         fields: rep_fields,
         mask_paths: vec!["status".to_string(), "verifiedByUid".to_string()],
         server_timestamp_fields: vec!["updatedAt".to_string()],
+        numeric_increments: Vec::new(),
+        precondition_update_time: report_update_time.map(|s| s.to_string()),
         require_exists: true,
     }];
 
@@ -1038,12 +1275,14 @@ pub fn writes_for_report_review(
             "totalHoursWorked".to_string(),
             serde_json::json!(plan.updated_staff_total_hours.clamp(0.0, 10000.0)),
         );
-        writes.push(FirestoreWriteOp::UpdateMask {
+        writes.push(FirestoreWriteOp::UpdateMaskPreconditioned {
             collection: "staffDirectory".to_string(),
             doc_id: plan.staff_uid.clone(),
             fields: staff_upd,
             mask_paths: vec!["totalHoursWorked".to_string()],
             server_timestamp_fields: vec!["updatedAt".to_string()],
+            numeric_increments: Vec::new(),
+            precondition_update_time: staff_update_time.map(|s| s.to_string()),
             require_exists: true,
         });
     }
@@ -1055,12 +1294,14 @@ pub fn writes_for_report_review(
                 "status".to_string(),
                 Value::String(ShiftStatus::Completed.as_str().to_string()),
             );
-            writes.push(FirestoreWriteOp::UpdateMask {
+            writes.push(FirestoreWriteOp::UpdateMaskPreconditioned {
                 collection: "shifts".to_string(),
                 doc_id: shift_id,
                 fields: shift_upd,
                 mask_paths: vec!["status".to_string()],
                 server_timestamp_fields: vec!["updatedAt".to_string()],
+                numeric_increments: Vec::new(),
+                precondition_update_time: shift_update_time.map(|s| s.to_string()),
                 require_exists: true,
             });
         }
@@ -1083,7 +1324,27 @@ pub fn writes_for_report_review(
         ));
     }
 
-    writes
+    Ok(writes)
+}
+
+pub fn writes_for_report_review(
+    report: &ShiftReport,
+    next_status: ShiftReportStatus,
+    verifier_uid: &str,
+    staff_entry: Option<&StaffDirectoryEntry>,
+    linked_shift: Option<&Shift>,
+) -> Vec<FirestoreWriteOp> {
+    writes_for_report_review_with_preconditions(
+        report,
+        next_status,
+        verifier_uid,
+        staff_entry,
+        linked_shift,
+        None,
+        None,
+        None,
+    )
+    .unwrap_or_default()
 }
 
 pub fn writes_for_fairness_plan(
@@ -1846,10 +2107,20 @@ pub async fn repo_submit_schedule_change_cmd(
     proposed_assignee_name: String,
     reason: String,
 ) -> Result<String, String> {
+    if !is_valid_id(&shift.id) {
+        return Err("Invalid shift ID.".to_string());
+    }
+    let client = FirebaseRestClient::from_embedded_config()?;
+    let live_shift_snap = client
+        .get_document_with_meta(&id_token, "shifts", &shift.id)
+        .await?
+        .ok_or_else(|| "This shift no longer exists.".to_string())?;
+    let live_shift = parse_shift_from_fields(&shift.id, &live_shift_snap.fields);
+
     let id = generate_firestore_id("chg");
-    let writes = writes_for_submit_schedule_change(
+    let raw_writes = writes_for_submit_schedule_change(
         &id,
-        &shift,
+        &live_shift,
         &requester_uid,
         &requester_name,
         is_manager,
@@ -1861,7 +2132,32 @@ pub async fn repo_submit_schedule_change_cmd(
         &proposed_assignee_name,
         &reason,
     )?;
-    let client = FirebaseRestClient::from_embedded_config()?;
+
+    let shift_update_time = live_shift_snap.update_time;
+    let writes: Vec<FirestoreWriteOp> = raw_writes
+        .into_iter()
+        .map(|op| match op {
+            FirestoreWriteOp::UpdateMask {
+                collection,
+                doc_id,
+                fields,
+                mask_paths,
+                server_timestamp_fields,
+                require_exists,
+            } => FirestoreWriteOp::UpdateMaskPreconditioned {
+                collection,
+                doc_id,
+                fields,
+                mask_paths,
+                server_timestamp_fields,
+                numeric_increments: Vec::new(),
+                precondition_update_time: shift_update_time.clone(),
+                require_exists,
+            },
+            other => other,
+        })
+        .collect();
+
     client
         .commit_writes(&id_token, &writes, &format!("scheduleChanges/{id}"))
         .await?;
@@ -1872,21 +2168,46 @@ pub async fn repo_submit_schedule_change_cmd(
 pub async fn repo_decide_schedule_change_cmd(
     id_token: String,
     req: ScheduleChangeRequest,
-    linked_shift: Option<Shift>,
+    _linked_shift: Option<Shift>,
     decision: ApprovalStatus,
     reviewer_uid: String,
     reviewer_name: String,
     review_note: String,
 ) -> Result<(), String> {
-    let writes = writes_for_schedule_change_decision(
-        &req,
-        linked_shift.as_ref(),
+    if !is_valid_id(&req.id) {
+        return Err("Invalid schedule change request ID.".to_string());
+    }
+    let client = FirebaseRestClient::from_embedded_config()?;
+    let live_req_snap = client
+        .get_document_with_meta(&id_token, "scheduleChanges", &req.id)
+        .await?
+        .ok_or_else(|| "Schedule change request no longer exists.".to_string())?;
+    let live_req = parse_schedule_change_from_fields(&req.id, &live_req_snap.fields);
+
+    let live_shift_snap: Option<FirestoreDocumentSnapshot> = if is_valid_id(&live_req.shift_id) {
+        client
+            .get_document_with_meta(&id_token, "shifts", &live_req.shift_id)
+            .await?
+    } else {
+        None
+    };
+    let live_shift = live_shift_snap
+        .as_ref()
+        .map(|snap| parse_shift_from_fields(&snap.doc_id, &snap.fields));
+
+    let writes = writes_for_schedule_change_decision_with_preconditions(
+        &live_req,
+        live_shift.as_ref(),
+        live_req_snap.update_time.as_deref(),
+        live_shift_snap
+            .as_ref()
+            .and_then(|snap| snap.update_time.as_deref()),
         decision,
         &reviewer_uid,
         &reviewer_name,
         &review_note,
-    );
-    let client = FirebaseRestClient::from_embedded_config()?;
+    )?;
+
     client
         .commit_writes(&id_token, &writes, &format!("scheduleChanges/{}", req.id))
         .await?;
@@ -1897,16 +2218,53 @@ pub async fn repo_decide_schedule_change_cmd(
 pub async fn repo_accept_all_pending_cmd(
     id_token: String,
     pending_requests: Vec<ScheduleChangeRequest>,
-    shifts: Vec<Shift>,
+    _shifts: Vec<Shift>,
     reviewer_uid: String,
     reviewer_name: String,
 ) -> Result<usize, String> {
-    let (count, writes) =
-        writes_for_accept_all(&pending_requests, &shifts, &reviewer_uid, &reviewer_name);
-    if writes.is_empty() {
+    if pending_requests.is_empty() {
         return Ok(0);
     }
     let client = FirebaseRestClient::from_embedded_config()?;
+    let mut live_reqs: Vec<(ScheduleChangeRequest, Option<String>)> = Vec::new();
+    let mut live_shifts_by_id: HashMap<String, (Shift, Option<String>)> = HashMap::new();
+
+    for req in &pending_requests {
+        if !is_valid_id(&req.id) {
+            continue;
+        }
+        if let Some(snap) = client
+            .get_document_with_meta(&id_token, "scheduleChanges", &req.id)
+            .await?
+        {
+            let live_req = parse_schedule_change_from_fields(&req.id, &snap.fields);
+            if live_req.status != ApprovalStatus::Pending {
+                continue;
+            }
+            if is_valid_id(&live_req.shift_id) && !live_shifts_by_id.contains_key(&live_req.shift_id)
+            {
+                if let Some(shift_snap) = client
+                    .get_document_with_meta(&id_token, "shifts", &live_req.shift_id)
+                    .await?
+                {
+                    let live_shift = parse_shift_from_fields(&live_req.shift_id, &shift_snap.fields);
+                    live_shifts_by_id
+                        .insert(live_req.shift_id.clone(), (live_shift, shift_snap.update_time));
+                }
+            }
+            live_reqs.push((live_req, snap.update_time));
+        }
+    }
+
+    let (count, writes) = writes_for_accept_all_with_preconditions(
+        &live_reqs,
+        &live_shifts_by_id,
+        &reviewer_uid,
+        &reviewer_name,
+    );
+    if writes.is_empty() {
+        return Ok(0);
+    }
     client
         .commit_writes(&id_token, &writes, "scheduleChanges")
         .await?;
@@ -1955,17 +2313,56 @@ pub async fn repo_verify_or_flag_report_cmd(
     report: ShiftReport,
     status: ShiftReportStatus,
     verifier_uid: String,
-    staff_entry: Option<StaffDirectoryEntry>,
-    linked_shift: Option<Shift>,
+    _staff_entry: Option<StaffDirectoryEntry>,
+    _linked_shift: Option<Shift>,
 ) -> Result<(), String> {
-    let writes = writes_for_report_review(
-        &report,
+    if !is_valid_id(&report.id) || !is_valid_id(&verifier_uid) {
+        return Err("Invalid shift report or verifier ID.".to_string());
+    }
+    let client = FirebaseRestClient::from_embedded_config()?;
+    let live_rep_snap = client
+        .get_document_with_meta(&id_token, "shiftReports", &report.id)
+        .await?
+        .ok_or_else(|| "Shift report no longer exists.".to_string())?;
+    let live_rep = parse_shift_report_from_fields(&report.id, &live_rep_snap.fields);
+
+    let live_staff_snap = if is_valid_id(&live_rep.staff_uid) {
+        client
+            .get_document_with_meta(&id_token, "staffDirectory", &live_rep.staff_uid)
+            .await?
+    } else {
+        None
+    };
+    let live_staff = live_staff_snap
+        .as_ref()
+        .map(|snap| parse_staff_entry_from_fields(&snap.doc_id, &snap.fields));
+
+    let live_shift_snap = if !live_rep.shift_id.trim().is_empty() && is_valid_id(&live_rep.shift_id) {
+        client
+            .get_document_with_meta(&id_token, "shifts", &live_rep.shift_id)
+            .await?
+    } else {
+        None
+    };
+    let live_shift = live_shift_snap
+        .as_ref()
+        .map(|snap| parse_shift_from_fields(&snap.doc_id, &snap.fields));
+
+    let writes = writes_for_report_review_with_preconditions(
+        &live_rep,
         status,
         &verifier_uid,
-        staff_entry.as_ref(),
-        linked_shift.as_ref(),
-    );
-    let client = FirebaseRestClient::from_embedded_config()?;
+        live_staff.as_ref(),
+        live_shift.as_ref(),
+        live_rep_snap.update_time.as_deref(),
+        live_staff_snap
+            .as_ref()
+            .and_then(|snap| snap.update_time.as_deref()),
+        live_shift_snap
+            .as_ref()
+            .and_then(|snap| snap.update_time.as_deref()),
+    )?;
+
     client
         .commit_writes(&id_token, &writes, &format!("shiftReports/{}", report.id))
         .await?;
@@ -2335,7 +2732,26 @@ pub async fn repo_decide_time_off_cmd(
     reviewer_name: String,
     review_note: String,
 ) -> Result<(), String> {
-    let plan = plan_time_off_decision(&req, decision, &reviewer_uid, &reviewer_name, &review_note);
+    if !is_valid_id(&req.id) {
+        return Err("Invalid time off request ID.".to_string());
+    }
+    let client = FirebaseRestClient::from_embedded_config()?;
+    let live_snap = client
+        .get_document_with_meta(&id_token, "timeOffRequests", &req.id)
+        .await?
+        .ok_or_else(|| "Time off request no longer exists.".to_string())?;
+    let live_req = parse_time_off_from_fields(&req.id, &live_snap.fields);
+    if live_req.status != ApprovalStatus::Pending {
+        return Err("This time off request has already been resolved.".to_string());
+    }
+
+    let plan = plan_time_off_decision(
+        &live_req,
+        decision,
+        &reviewer_uid,
+        &reviewer_name,
+        &review_note,
+    );
     let mut req_fields = Map::new();
     req_fields.insert(
         "status".to_string(),
@@ -2356,7 +2772,7 @@ pub async fn repo_decide_time_off_cmd(
 
     let notif_id = generate_firestore_id("ntf");
     let writes = vec![
-        FirestoreWriteOp::UpdateMask {
+        FirestoreWriteOp::UpdateMaskPreconditioned {
             collection: "timeOffRequests".to_string(),
             doc_id: plan.request_id.clone(),
             fields: req_fields,
@@ -2367,6 +2783,8 @@ pub async fn repo_decide_time_off_cmd(
                 "reviewNote".to_string(),
             ],
             server_timestamp_fields: vec!["updatedAt".to_string()],
+            numeric_increments: Vec::new(),
+            precondition_update_time: live_snap.update_time,
             require_exists: true,
         },
         notification_set_op(
@@ -2380,7 +2798,6 @@ pub async fn repo_decide_time_off_cmd(
         ),
     ];
 
-    let client = FirebaseRestClient::from_embedded_config()?;
     client
         .commit_writes(&id_token, &writes, &format!("timeOffRequests/{}", req.id))
         .await?;
@@ -2766,7 +3183,7 @@ mod tests {
             Some(&linked),
         );
         assert_eq!(review_writes.len(), 4); // report + staffDirectory + shift completed + notification
-        if let FirestoreWriteOp::UpdateMask {
+        if let FirestoreWriteOp::UpdateMaskPreconditioned {
             collection,
             fields,
             mask_paths,
@@ -2777,8 +3194,23 @@ mod tests {
             assert_eq!(mask_paths, &vec!["totalHoursWorked".to_string()]);
             assert_eq!(fields.get("totalHoursWorked"), Some(&serde_json::json!(24.0)));
         } else {
-            panic!("Expected UpdateMask on staffDirectory");
+            panic!("Expected UpdateMaskPreconditioned on staffDirectory");
         }
+
+        let dup = writes_for_report_review_with_preconditions(
+            &ShiftReport {
+                status: ShiftReportStatus::Verified,
+                ..report
+            },
+            ShiftReportStatus::Verified,
+            "mgr_1",
+            Some(&member),
+            Some(&linked),
+            Some("2026-12-01T00:00:00Z"),
+            Some("2026-12-01T00:00:00Z"),
+            None,
+        );
+        assert!(dup.is_err());
     }
 
     #[test]

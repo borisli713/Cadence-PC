@@ -66,57 +66,115 @@ pub struct PlannedTimeOffDecision {
     pub notification: PlannedApprovalNotification,
 }
 
+pub fn validate_schedule_change_decision(
+    req: &ScheduleChangeRequest,
+    linked_shift: Option<&Shift>,
+    decision: &ApprovalStatus,
+) -> Result<(), String> {
+    if req.status != ApprovalStatus::Pending {
+        return Err("This schedule change request has already been resolved.".to_string());
+    }
+    if *decision == ApprovalStatus::Approved {
+        let shift = linked_shift
+            .ok_or_else(|| "The linked shift for this request no longer exists.".to_string())?;
+        if shift.status == ShiftStatus::Completed {
+            return Err("Completed shifts cannot be modified by schedule change approvals.".to_string());
+        }
+        match req.request_type {
+            ScheduleChangeType::Claim => {
+                if shift.status != ShiftStatus::Open || !shift.assigned_uid.trim().is_empty() {
+                    return Err(
+                        "This open shift was already claimed or assigned concurrently.".to_string(),
+                    );
+                }
+            }
+            ScheduleChangeType::Drop
+            | ScheduleChangeType::Swap
+            | ScheduleChangeType::TimeChange => {
+                if !shift.assigned_uid.trim().is_empty() && shift.assigned_uid != req.requester_uid
+                {
+                    return Err(
+                        "Shift assignment changed since this request was submitted.".to_string(),
+                    );
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn build_shift_patch_for_approved_change(
     req: &ScheduleChangeRequest,
     shift: &Shift,
-) -> PlannedShiftPatch {
+) -> Option<PlannedShiftPatch> {
+    if req.status != ApprovalStatus::Pending || shift.status == ShiftStatus::Completed {
+        return None;
+    }
     let duration_hours = compute_shift_hours(&req.proposed_start_time, &req.proposed_end_time, 0);
     match req.request_type {
-        ScheduleChangeType::TimeChange => PlannedShiftPatch {
-            shift_id: shift.id.clone(),
-            date: req.proposed_date.clone(),
-            start_time: req.proposed_start_time.clone(),
-            end_time: req.proposed_end_time.clone(),
-            duration_hours,
-            assigned_uid: shift.assigned_uid.clone(),
-            assigned_name: shift.assigned_name.clone(),
-            status: ShiftStatus::Scheduled,
-            fairness_note: format!(
-                "Approved time change ({} {}-{}).",
-                req.proposed_date, req.proposed_start_time, req.proposed_end_time
-            ),
-        },
-        ScheduleChangeType::Drop => PlannedShiftPatch {
-            shift_id: shift.id.clone(),
-            date: shift.date.clone(),
-            start_time: shift.start_time.clone(),
-            end_time: shift.end_time.clone(),
-            duration_hours: shift.duration_hours,
-            assigned_uid: String::new(),
-            assigned_name: String::new(),
-            status: ShiftStatus::Open,
-            fairness_note: format!("Dropped by {}; shift is open for claim.", req.requester_name),
-        },
-        ScheduleChangeType::Claim => PlannedShiftPatch {
-            shift_id: shift.id.clone(),
-            date: shift.date.clone(),
-            start_time: shift.start_time.clone(),
-            end_time: shift.end_time.clone(),
-            duration_hours: shift.duration_hours,
-            assigned_uid: if req.proposed_assignee_uid.trim().is_empty() {
-                req.requester_uid.clone()
-            } else {
-                req.proposed_assignee_uid.clone()
-            },
-            assigned_name: if req.proposed_assignee_name.trim().is_empty() {
-                req.requester_name.clone()
-            } else {
-                req.proposed_assignee_name.clone()
-            },
-            status: ShiftStatus::Scheduled,
-            fairness_note: format!("Open shift claim approved for {}.", req.requester_name),
-        },
+        ScheduleChangeType::TimeChange => {
+            if !shift.assigned_uid.trim().is_empty() && shift.assigned_uid != req.requester_uid {
+                return None;
+            }
+            Some(PlannedShiftPatch {
+                shift_id: shift.id.clone(),
+                date: req.proposed_date.clone(),
+                start_time: req.proposed_start_time.clone(),
+                end_time: req.proposed_end_time.clone(),
+                duration_hours,
+                assigned_uid: shift.assigned_uid.clone(),
+                assigned_name: shift.assigned_name.clone(),
+                status: ShiftStatus::Scheduled,
+                fairness_note: format!(
+                    "Approved time change ({} {}-{}).",
+                    req.proposed_date, req.proposed_start_time, req.proposed_end_time
+                ),
+            })
+        }
+        ScheduleChangeType::Drop => {
+            if !shift.assigned_uid.trim().is_empty() && shift.assigned_uid != req.requester_uid {
+                return None;
+            }
+            Some(PlannedShiftPatch {
+                shift_id: shift.id.clone(),
+                date: shift.date.clone(),
+                start_time: shift.start_time.clone(),
+                end_time: shift.end_time.clone(),
+                duration_hours: shift.duration_hours,
+                assigned_uid: String::new(),
+                assigned_name: String::new(),
+                status: ShiftStatus::Open,
+                fairness_note: format!("Dropped by {}; shift is open for claim.", req.requester_name),
+            })
+        }
+        ScheduleChangeType::Claim => {
+            if shift.status != ShiftStatus::Open || !shift.assigned_uid.trim().is_empty() {
+                return None;
+            }
+            Some(PlannedShiftPatch {
+                shift_id: shift.id.clone(),
+                date: shift.date.clone(),
+                start_time: shift.start_time.clone(),
+                end_time: shift.end_time.clone(),
+                duration_hours: shift.duration_hours,
+                assigned_uid: if req.proposed_assignee_uid.trim().is_empty() {
+                    req.requester_uid.clone()
+                } else {
+                    req.proposed_assignee_uid.clone()
+                },
+                assigned_name: if req.proposed_assignee_name.trim().is_empty() {
+                    req.requester_name.clone()
+                } else {
+                    req.proposed_assignee_name.clone()
+                },
+                status: ShiftStatus::Scheduled,
+                fairness_note: format!("Open shift claim approved for {}.", req.requester_name),
+            })
+        }
         ScheduleChangeType::Swap => {
+            if !shift.assigned_uid.trim().is_empty() && shift.assigned_uid != req.requester_uid {
+                return None;
+            }
             let next_uid = if req.proposed_assignee_uid.trim().is_empty() {
                 shift.assigned_uid.clone()
             } else {
@@ -127,7 +185,7 @@ fn build_shift_patch_for_approved_change(
             } else {
                 req.proposed_assignee_name.clone()
             };
-            PlannedShiftPatch {
+            Some(PlannedShiftPatch {
                 shift_id: shift.id.clone(),
                 date: req.proposed_date.clone(),
                 start_time: req.proposed_start_time.clone(),
@@ -140,7 +198,7 @@ fn build_shift_patch_for_approved_change(
                     "Shift swap approved: {} -> {}.",
                     req.requester_name, next_name
                 ),
-            }
+            })
         }
     }
 }
@@ -156,7 +214,7 @@ pub fn plan_schedule_change_decision(
     let clean_note = clamp_str(review_note, 300);
     let mut notifications = Vec::new();
     let shift_patch = if decision == ApprovalStatus::Approved {
-        linked_shift.map(|s| build_shift_patch_for_approved_change(req, s))
+        linked_shift.and_then(|s| build_shift_patch_for_approved_change(req, s))
     } else {
         None
     };
@@ -488,6 +546,41 @@ mod tests {
         assert_eq!(
             denied.notifications[0].category,
             NotificationCategory::ShiftDenied
+        );
+    }
+
+    #[test]
+    fn rejects_claim_approval_when_shift_already_claimed_or_request_resolved() {
+        let already_claimed = sample_shift(ShiftStatus::Scheduled, "u_other", "Other Staff");
+        let claim_req = sample_req("c_claim", ScheduleChangeType::Claim, ApprovalStatus::Pending);
+
+        assert!(
+            validate_schedule_change_decision(
+                &claim_req,
+                Some(&already_claimed),
+                &ApprovalStatus::Approved
+            )
+            .is_err()
+        );
+        let plan = plan_schedule_change_decision(
+            &claim_req,
+            Some(&already_claimed),
+            ApprovalStatus::Approved,
+            "mgr_1",
+            "Alex",
+            "",
+        );
+        assert!(plan.shift_patch.is_none());
+
+        let resolved_req = sample_req("c_done", ScheduleChangeType::Claim, ApprovalStatus::Approved);
+        let open_shift = sample_shift(ShiftStatus::Open, "", "");
+        assert!(
+            validate_schedule_change_decision(
+                &resolved_req,
+                Some(&open_shift),
+                &ApprovalStatus::Approved
+            )
+            .is_err()
         );
     }
 }

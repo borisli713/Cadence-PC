@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use serde::{Deserialize, Serialize};
 
 use crate::fairness::{compute_scheduled_hours_by_uid, compute_shift_hours};
@@ -96,9 +98,26 @@ pub fn plan_report_review(
     }
 }
 
-fn csv_escape(raw: &str) -> String {
-    let safe = raw.replace('"', "\"\"");
-    if safe.contains(',') || safe.contains('"') || safe.contains('\n') || safe.contains('\r') {
+pub fn sanitize_csv_formula(raw: &str) -> Cow<'_, str> {
+    let trimmed = raw.trim_start_matches([' ', '\t', '\r', '\n']);
+    let starts_with_formula_prefix =
+        trimmed.starts_with(['=', '+', '-', '@']) || raw.starts_with(['\t', '\r', '\n']);
+    if starts_with_formula_prefix {
+        Cow::Owned(format!("'{}", raw))
+    } else {
+        Cow::Borrowed(raw)
+    }
+}
+
+pub fn csv_escape(raw: &str) -> String {
+    let neutralized = sanitize_csv_formula(raw);
+    let safe = neutralized.replace('"', "\"\"");
+    if safe.contains(',')
+        || safe.contains('"')
+        || safe.contains('\n')
+        || safe.contains('\r')
+        || safe.starts_with('\'')
+    {
         format!("\"{}\"", safe)
     } else {
         safe
@@ -126,7 +145,7 @@ pub fn export_shift_reports_csv(reports: &[ShiftReport]) -> String {
             csv_escape(&rep.actual_end_time),
             rep.break_minutes,
             rep.worked_hours,
-            status,
+            csv_escape(status),
             csv_escape(&rep.handoff_notes),
         ));
     }
@@ -157,7 +176,7 @@ pub fn export_team_hours_csv(staff_directory: &[StaffDirectoryEntry], shifts: &[
             csv_escape(&member.uid),
             csv_escape(&member.display_name),
             csv_escape(&member.department),
-            role,
+            csv_escape(role),
             logged,
             scheduled,
             target,
@@ -313,5 +332,19 @@ mod tests {
         };
         let csv = export_team_hours_csv(&staff, &[shift]);
         assert!(csv.contains("\"Patel, Maya\",Operations,manager,20.00,8.00,40.0,70%"));
+    }
+
+    #[test]
+    fn neutralizes_csv_formula_injection_payloads() {
+        let mut rep = sample_report(ShiftReportStatus::Submitted);
+        rep.staff_name = "=CMD|'/C calc'!A0".to_string();
+        rep.department = "+SUM(1,2)".to_string();
+        rep.shift_title = "  -2+3".to_string();
+        rep.handoff_notes = "@HYPERLINK(\"http://evil.test\",\"click\")".to_string();
+        let csv = export_shift_reports_csv(&[rep]);
+        assert!(csv.contains("\"'=CMD|'/C calc'!A0\""));
+        assert!(csv.contains("\"'+SUM(1,2)\""));
+        assert!(csv.contains("\"'  -2+3\""));
+        assert!(csv.contains("\"'@HYPERLINK(\"\"http://evil.test\"\",\"\"click\"\")\""));
     }
 }
