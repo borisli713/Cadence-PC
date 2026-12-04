@@ -4,13 +4,18 @@ import {
   Download,
   ExternalLink,
   Globe,
+  LifeBuoy,
   LogOut,
   RefreshCw,
   Save,
   User as UserIcon,
 } from 'lucide-react';
 import type { UpdateCheckResult, UserProfile } from '../types/cadence';
-import { isTauriDesktop, openExternalUrl } from '../utils/tauriBridge';
+import {
+  CADENCE_SUPPORT_URL,
+  isTauriDesktop,
+  openExternalUrl,
+} from '../utils/tauriBridge';
 import { GITHUB_RELEASES_PAGE_URL } from '../utils/updateChecker';
 import { LanguagePreference, useI18n } from '../i18n/I18nContext';
 import { ModalShell, StatusChip } from './UiPrimitives';
@@ -285,6 +290,22 @@ export function ProfileSettingsDialog({
                   : t('check_for_updates')}
               </span>
             </button>
+            <a
+              href={CADENCE_SUPPORT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => {
+                if (isTauriDesktop()) {
+                  e.preventDefault();
+                  void openExternalUrl(CADENCE_SUPPORT_URL);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-blue-50/70 hover:border-blue-200 hover:text-blue-700 text-xs font-semibold text-slate-800 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+            >
+              <LifeBuoy className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              <span>{t('win_support')}</span>
+              <ExternalLink className="w-3 h-3 text-slate-400 shrink-0" />
+            </a>
             {updateResult?.updateAvailable && (
               <button
                 type="button"

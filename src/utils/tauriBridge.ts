@@ -826,6 +826,8 @@ export const invokeRepoSeedSampleWorkspace = (params: {
   actorName: string;
 }) => tauriInvoke<void>('repo_seed_sample_workspace_cmd', params);
 
+export const CADENCE_SUPPORT_URL = 'https://support.ngnltet.org/';
+
 export async function openExternalUrl(url: string): Promise<void> {
   if (isTauriDesktop()) {
     try {

@@ -659,5 +659,6 @@
   "win_sun": "So",
   "win_auth_popup_closed": "Das Google-Anmeldefenster wurde vorzeitig geschlossen.",
   "win_auth_popup_blocked": "Popup blockiert. Popups erlauben oder per E-Mail anmelden.",
-  "win_auth_generic_fail": "Authentifizierung fehlgeschlagen. Bitte erneut versuchen."
+  "win_auth_generic_fail": "Authentifizierung fehlgeschlagen. Bitte erneut versuchen.",
+  "win_support": "Support"
 }

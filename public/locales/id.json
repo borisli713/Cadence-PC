@@ -659,5 +659,6 @@
   "win_sun": "Min",
   "win_auth_popup_closed": "Jendela login Google ditutup sebelum selesai.",
   "win_auth_popup_blocked": "Popup diblokir. Izinkan popup atau masuk dengan email & kata sandi.",
-  "win_auth_generic_fail": "Autentikasi gagal. Silakan coba lagi."
+  "win_auth_generic_fail": "Autentikasi gagal. Silakan coba lagi.",
+  "win_support": "Dukungan"
 }

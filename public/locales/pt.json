@@ -659,5 +659,6 @@
   "win_sun": "Dom",
   "win_auth_popup_closed": "A janela do Google foi fechada antes de concluir.",
   "win_auth_popup_blocked": "Popup bloqueado. Permita popups ou entre com e-mail e senha.",
-  "win_auth_generic_fail": "Falha na autenticação. Tente novamente."
+  "win_auth_generic_fail": "Falha na autenticação. Tente novamente.",
+  "win_support": "Suporte"
 }

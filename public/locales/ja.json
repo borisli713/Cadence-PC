@@ -659,5 +659,6 @@
   "win_sun": "日",
   "win_auth_popup_closed": "Google サインインポップアップが途中で閉じられました。",
   "win_auth_popup_blocked": "ポップアップがブロックされました。許可するかメールとパスワードでログインしてください。",
-  "win_auth_generic_fail": "認証に失敗しました。もう一度お試しください。"
+  "win_auth_generic_fail": "認証に失敗しました。もう一度お試しください。",
+  "win_support": "サポート"
 }

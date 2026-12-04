@@ -659,5 +659,6 @@
   "win_sun": "Sun",
   "win_auth_popup_closed": "Google sign-in popup was closed before completing.",
   "win_auth_popup_blocked": "Popup was blocked. Please allow popups or sign in with email & password.",
-  "win_auth_generic_fail": "Authentication failed. Please try again."
+  "win_auth_generic_fail": "Authentication failed. Please try again.",
+  "win_support": "Support"
 }

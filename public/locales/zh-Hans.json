@@ -659,5 +659,6 @@
   "win_sun": "周日",
   "win_auth_popup_closed": "Google 登录窗口在完成前已关闭。",
   "win_auth_popup_blocked": "弹窗已被拦截。请允许弹窗，或改用邮箱和密码登录。",
-  "win_auth_generic_fail": "身份验证失败，请重试。"
+  "win_auth_generic_fail": "身份验证失败，请重试。",
+  "win_support": "支持中心"
 }

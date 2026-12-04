@@ -659,5 +659,6 @@
   "win_sun": "일",
   "win_auth_popup_closed": "Google 로그인 창이 완료되기 전에 닫혔습니다.",
   "win_auth_popup_blocked": "팝업이 차단되었습니다. 팝업을 허용하거나 이메일/비밀번호로 로그인하세요.",
-  "win_auth_generic_fail": "인증에 실패했습니다. 다시 시도해 주세요."
+  "win_auth_generic_fail": "인증에 실패했습니다. 다시 시도해 주세요.",
+  "win_support": "지원"
 }

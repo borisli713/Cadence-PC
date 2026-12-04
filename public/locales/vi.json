@@ -659,5 +659,6 @@
   "win_sun": "CN",
   "win_auth_popup_closed": "Cửa sổ đăng nhập Google đã đóng trước khi hoàn tất.",
   "win_auth_popup_blocked": "Cửa sổ bật lên bị chặn. Vui lòng cho phép hoặc đăng nhập bằng email.",
-  "win_auth_generic_fail": "Xác thực thất bại. Vui lòng thử lại."
+  "win_auth_generic_fail": "Xác thực thất bại. Vui lòng thử lại.",
+  "win_support": "Hỗ trợ"
 }

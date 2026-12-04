@@ -659,5 +659,6 @@
   "win_sun": "週日",
   "win_auth_popup_closed": "Google 登入視窗在完成前已關閉。",
   "win_auth_popup_blocked": "彈出視窗已被封鎖。請允許彈出視窗，或改用電子郵件與密碼登入。",
-  "win_auth_generic_fail": "身分驗證失敗，請再試一次。"
+  "win_auth_generic_fail": "身分驗證失敗，請再試一次。",
+  "win_support": "支援中心"
 }
