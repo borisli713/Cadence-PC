@@ -177,72 +177,69 @@ pub fn render_department_donut_svg(shifts: &[Shift], title: &str) -> String {
 }
 
 pub fn render_weekly_coverage_heatmap_svg(week_start_iso: &str, shifts: &[Shift]) -> String {
-    let matrix = build_weekly_coverage_matrix(week_start_iso, shifts);
+    let days = build_weekly_coverage_matrix(week_start_iso, shifts).unwrap_or_default();
     let width = 760.0f64;
-    let height = 250.0f64;
+    let height = 220.0f64;
     let col_w = 96.0f64;
     let start_x = 68.0f64;
 
     let mut cells = String::new();
-    for (d_idx, day) in matrix.days.iter().enumerate() {
+    for (d_idx, day) in days.iter().enumerate() {
         let x = start_x + (d_idx as f64) * col_w;
         cells.push_str(&format!(
             "<text x=\"{:.1}\" y=\"62\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"600\" fill=\"#0f172a\">{}</text>\n\
              <text x=\"{:.1}\" y=\"76\" text-anchor=\"middle\" font-size=\"10\" fill=\"#64748b\">{}</text>\n",
             x + col_w / 2.0,
-            xml_escape(&day.weekday_short),
+            xml_escape(&day.weekday_label),
             x + col_w / 2.0,
             xml_escape(&day.date),
         ));
 
-        for (b_idx, bucket) in day.buckets.iter().enumerate() {
-            let y = 90.0 + (b_idx as f64) * 44.0;
-            let fill = if bucket.conflict_count > 0 {
-                "#fecaca"
-            } else if bucket.open_count > 0 {
-                "#fef3c7"
-            } else if bucket.assigned_count > 0 {
-                "#ccfbf1"
-            } else {
-                "#f1f5f9"
-            };
-            let stroke = if bucket.conflict_count > 0 {
-                "#ef4444"
-            } else if bucket.open_count > 0 {
-                "#f59e0b"
-            } else if bucket.assigned_count > 0 {
-                "#0d9488"
-            } else {
-                "#cbd5e1"
-            };
-            cells.push_str(&format!(
-                "<rect x=\"{:.1}\" y=\"{y:.1}\" width=\"{:.1}\" height=\"36\" rx=\"6\" fill=\"{fill}\" stroke=\"{stroke}\"/>\n\
-                 <text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" font-size=\"11\" font-weight=\"600\" fill=\"#0f172a\">{}/{} ok</text>\n",
-                x + 4.0,
-                col_w - 8.0,
-                x + col_w / 2.0,
-                y + 22.0,
-                bucket.assigned_count,
-                bucket.total_shifts
-            ));
-        }
-    }
-
-    let labels = ["AM", "Mid", "PM"];
-    let mut row_labels = String::new();
-    for (idx, lbl) in labels.iter().enumerate() {
-        let y = 112.0 + (idx as f64) * 44.0;
-        row_labels.push_str(&format!(
-            "<text x=\"18\" y=\"{y:.1}\" font-size=\"12\" font-weight=\"600\" fill=\"#334155\">{lbl}</text>\n"
+        let fill = if day.conflict_shifts > 0 {
+            "#fecaca"
+        } else if day.open_shifts > 0 {
+            "#fef3c7"
+        } else if day.assigned_shifts > 0 {
+            "#ccfbf1"
+        } else {
+            "#f1f5f9"
+        };
+        let stroke = if day.conflict_shifts > 0 {
+            "#ef4444"
+        } else if day.open_shifts > 0 {
+            "#f59e0b"
+        } else if day.assigned_shifts > 0 {
+            "#0d9488"
+        } else {
+            "#cbd5e1"
+        };
+        cells.push_str(&format!(
+            "<rect x=\"{:.1}\" y=\"92\" width=\"{:.1}\" height=\"64\" rx=\"8\" fill=\"{fill}\" stroke=\"{stroke}\"/>\n\
+             <text x=\"{:.1}\" y=\"118\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"700\" fill=\"#0f172a\">{}/{} ok</text>\n\
+             <text x=\"{:.1}\" y=\"138\" text-anchor=\"middle\" font-size=\"10\" fill=\"#334155\">{:.1}h | {} open</text>\n",
+            x + 4.0,
+            col_w - 8.0,
+            x + col_w / 2.0,
+            day.assigned_shifts,
+            day.total_shifts,
+            x + col_w / 2.0,
+            day.scheduled_hours,
+            day.open_shifts
         ));
     }
+
+    let week_lbl = days
+        .first()
+        .map(|d| d.date.as_str())
+        .unwrap_or(week_start_iso);
 
     format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {width:.0} {height:.0}\" width=\"100%\" role=\"img\" aria-label=\"Weekly Coverage Heatmap\">\n\
          <rect width=\"{width:.0}\" height=\"{height:.0}\" rx=\"12\" fill=\"#ffffff\" stroke=\"#e2e8f0\"/>\n\
          <text x=\"18\" y=\"30\" font-size=\"15\" font-weight=\"700\" fill=\"#0f172a\">Weekly Coverage Matrix ({})</text>\n\
-         {row_labels}{cells}</svg>",
-        xml_escape(&matrix.week_start)
+         <text x=\"18\" y=\"122\" font-size=\"12\" font-weight=\"600\" fill=\"#334155\">Daily</text>\n\
+         {cells}</svg>",
+        xml_escape(week_lbl)
     )
 }
 

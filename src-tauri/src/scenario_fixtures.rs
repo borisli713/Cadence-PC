@@ -112,11 +112,13 @@ pub fn build_enterprise_scenario(
                 } else {
                     member.display_name.clone()
                 },
-                candidate_uids: if is_open || is_conflict {
+                candidate_uids: if is_conflict {
                     vec![
                         member.uid.clone(),
                         staff_directory[(worker_idx + 1) % staff_directory.len()].uid.clone(),
                     ]
+                } else if is_open {
+                    vec![]
                 } else {
                     vec![member.uid.clone()]
                 },
