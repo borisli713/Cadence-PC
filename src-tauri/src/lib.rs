@@ -9,30 +9,45 @@ pub mod compliance;
 pub mod deep_link;
 pub mod desktop_runtime;
 pub mod diagnostics;
+pub mod export_html;
 pub mod fairness;
 pub mod firebase_client;
+pub mod glossary_catalog;
 pub mod history;
+pub mod holiday_calendars;
 pub mod i18n;
 pub mod ics;
+pub mod labor_jurisdictions;
 pub mod local_store;
+pub mod locale_dictionaries;
 pub mod models;
+pub mod notification_templates;
 pub mod notifications;
 pub mod offline_queue;
 pub mod payroll_rules;
+pub mod query_engine;
 pub mod reports;
 pub mod repository;
 pub mod roster;
+pub mod roster_analytics;
+pub mod scenario_fixtures;
 pub mod schedule_export;
 pub mod scheduler;
+pub mod scheduling_policies;
 pub mod seeder;
+pub mod shift_patterns;
 pub mod shift_templates;
+pub mod simulation_engine;
+pub mod svg_charts;
 pub mod swap_matcher;
 pub mod sync_reconciler;
 pub mod team_digest;
 pub mod time_off_planner;
 pub mod updater;
 pub mod validation;
+pub mod view_models;
 pub mod workspace_cache;
+pub mod workspace_validator;
 
 use std::fs;
 use tauri::{
@@ -647,6 +662,27 @@ pub fn run() {
             i18n::get_i18n_bundle_cmd,
             i18n::save_language_preference_cmd,
             i18n::get_supported_languages_cmd,
+            locale_dictionaries::get_locale_export_headers_cmd,
+            locale_dictionaries::get_locale_typography_cmd,
+            svg_charts::render_workspace_svg_charts_cmd,
+            export_html::save_weekly_shift_poster_html_cmd,
+            export_html::preview_compliance_dossier_cmd,
+            workspace_validator::audit_workspace_integrity_cmd,
+            scheduling_policies::evaluate_scheduling_policy_cmd,
+            scheduling_policies::list_industry_policy_profiles_cmd,
+            roster_analytics::compute_roster_equity_analytics_cmd,
+            shift_patterns::generate_rotation_pattern_cmd,
+            shift_patterns::detect_daily_coverage_gaps_cmd,
+            notification_templates::get_manager_digest_cmd,
+            query_engine::search_workspace_cmd,
+            simulation_engine::simulate_sick_call_backfill_cmd,
+            simulation_engine::analyze_surge_capacity_cmd,
+            view_models::build_workspace_view_models_cmd,
+            labor_jurisdictions::evaluate_jurisdiction_compliance_cmd,
+            labor_jurisdictions::count_supported_jurisdictions_cmd,
+            holiday_calendars::analyze_holiday_shift_impacts_cmd,
+            holiday_calendars::count_statutory_holidays_cmd,
+            glossary_catalog::lookup_native_term_cmd,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Cadence desktop application");
