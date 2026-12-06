@@ -486,6 +486,15 @@ pub fn map_firestore_rest_error(status: u16, body: &Value, context_path: &str) -
     format!("Firestore error ({status}) on {context_path}: {raw_msg}")
 }
 
+const IDENTITY_SIGN_IN_PASSWORD_URL: &str =
+    "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword";
+const IDENTITY_SIGN_IN_IDP_URL: &str =
+    "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp";
+const IDENTITY_LOOKUP_URL: &str =
+    "https://identitytoolkit.googleapis.com/v1/accounts:lookup";
+const SECURE_TOKEN_REFRESH_URL: &str =
+    "https://securetoken.googleapis.com/v1/token";
+
 pub struct FirebaseRestClient {
     config: FirebaseProjectConfig,
     http: reqwest::Client,
@@ -495,6 +504,7 @@ impl FirebaseRestClient {
     pub fn from_embedded_config() -> Result<Self, String> {
         let config = load_embedded_firebase_config()?;
         let http = reqwest::Client::builder()
+            .https_only(true)
             .user_agent("Cadence-Windows-Desktop/1.0")
             .build()
             .map_err(|e| format!("Failed to initialize Firebase HTTP client: {e}"))?;
@@ -510,13 +520,10 @@ impl FirebaseRestClient {
         email: &str,
         password: &str,
     ) -> Result<IdentityToolkitSession, String> {
-        let url = format!(
-            "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={}",
-            self.config.api_key
-        );
         let resp = self
             .http
-            .post(url)
+            .post(IDENTITY_SIGN_IN_PASSWORD_URL)
+            .header("x-goog-api-key", &self.config.api_key)
             .json(&serde_json::json!({
                 "email": email.trim(),
                 "password": password,
@@ -565,14 +572,11 @@ impl FirebaseRestClient {
         google_id_token: &str,
         request_uri: &str,
     ) -> Result<IdentityToolkitSession, String> {
-        let url = format!(
-            "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key={}",
-            self.config.api_key
-        );
         let post_body = format!("id_token={}&providerId=google.com", google_id_token);
         let resp = self
             .http
-            .post(url)
+            .post(IDENTITY_SIGN_IN_IDP_URL)
+            .header("x-goog-api-key", &self.config.api_key)
             .json(&serde_json::json!({
                 "postBody": post_body,
                 "requestUri": request_uri,
@@ -607,13 +611,10 @@ impl FirebaseRestClient {
     }
 
     pub async fn refresh_id_token(&self, refresh_token: &str) -> Result<RefreshedIdToken, String> {
-        let url = format!(
-            "https://securetoken.googleapis.com/v1/token?key={}",
-            self.config.api_key
-        );
         let resp = self
             .http
-            .post(url)
+            .post(SECURE_TOKEN_REFRESH_URL)
+            .header("x-goog-api-key", &self.config.api_key)
             .form(&[
                 ("grant_type", "refresh_token"),
                 ("refresh_token", refresh_token.trim()),
@@ -652,13 +653,10 @@ impl FirebaseRestClient {
     }
 
     pub async fn lookup_email_verified(&self, id_token: &str) -> Result<bool, String> {
-        let url = format!(
-            "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={}",
-            self.config.api_key
-        );
         let resp = self
             .http
-            .post(url)
+            .post(IDENTITY_LOOKUP_URL)
+            .header("x-goog-api-key", &self.config.api_key)
             .json(&serde_json::json!({ "idToken": id_token }))
             .send()
             .await
@@ -1075,5 +1073,19 @@ mod tests {
             write["updateTransforms"][1]["increment"]["doubleValue"].as_f64(),
             Some(8.0)
         );
+    }
+
+    #[test]
+    fn enforces_https_only_endpoints_without_query_credentials() {
+        for url in [
+            IDENTITY_SIGN_IN_PASSWORD_URL,
+            IDENTITY_SIGN_IN_IDP_URL,
+            IDENTITY_LOOKUP_URL,
+            SECURE_TOKEN_REFRESH_URL,
+        ] {
+            assert!(url.starts_with("https://"));
+            assert!(!url.contains("?key="));
+        }
+        assert!(FirebaseRestClient::from_embedded_config().is_ok());
     }
 }

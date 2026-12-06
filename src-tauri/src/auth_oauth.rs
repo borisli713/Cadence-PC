@@ -384,6 +384,7 @@ async fn exchange_google_auth_code(
     );
 
     let client = reqwest::Client::builder()
+        .https_only(true)
         .user_agent("Cadence-Windows-Desktop")
         .build()
         .map_err(|e| format!("Failed to initialize HTTP client: {e}"))?;

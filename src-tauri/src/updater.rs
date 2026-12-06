@@ -178,6 +178,7 @@ pub async fn check_for_github_update(current_version: &str) -> Result<UpdateChec
     let releases_page_url = github_releases_page_url();
 
     let client = reqwest::Client::builder()
+        .https_only(true)
         .user_agent("Cadence-Windows-Desktop")
         .build()
         .map_err(|e| format!("Failed to initialize HTTP client: {e}"))?;

@@ -55,11 +55,17 @@ async function requireDesktopToken() {
 }
 
 function newId(prefix) {
-  const rand =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
-      : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-  return `${prefix}_${rand}`;
+  const cryptoApi = globalThis.crypto;
+  if (cryptoApi && typeof cryptoApi.randomUUID === 'function') {
+    return `${prefix}_${cryptoApi.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+  }
+  if (cryptoApi && typeof cryptoApi.getRandomValues === 'function') {
+    const bytes = new Uint8Array(8);
+    cryptoApi.getRandomValues(bytes);
+    const rand = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${prefix}_${rand}`;
+  }
+  throw new Error('Cryptographically secure random generator is unavailable.');
 }
 
 const round2 = (v) => Math.round(v * 100) / 100;
