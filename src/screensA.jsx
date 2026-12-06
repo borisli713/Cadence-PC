@@ -50,6 +50,7 @@ import {
   EmptyStatePanel,
   KpiTile,
   ModalShell,
+  PlatformLinks,
   ReportStatusChip,
   ShiftStatusChip,
   StaffHoursBalanceChart,
@@ -196,6 +197,14 @@ export function OverviewScreen({ data, onNavigate, onQuickLogReport, onQuickRequ
           )}
         </SurfaceCard>
       </div>
+
+      <SurfaceCard className="space-y-3">
+        <div>
+          <h2 className="text-sm font-bold text-slate-900">{t('platforms_section_title')}</h2>
+          <p className="text-xs text-slate-500 mt-0.5">{t('platforms_section_subtitle')}</p>
+        </div>
+        <PlatformLinks variant="cards" className="@3xl:grid-cols-4" />
+      </SurfaceCard>
     </div>
   );
 }

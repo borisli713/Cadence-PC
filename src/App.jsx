@@ -28,7 +28,7 @@ import {
 import { formatIsoDate } from './utils';
 import { useCadenceWorkspace } from './useWorkspace';
 import { useI18n } from './i18nStore';
-import { AuthScreen, LoadingScreen, StatusChip, SupportLink } from './ui';
+import { AuthScreen, GitHubLink, LoadingScreen, StatusChip, SupportLink } from './ui';
 import {
   AddShiftDialog,
   AppUpdateDialog,
@@ -164,9 +164,9 @@ export function App() {
         {navItems.map((item) => {
           const active = activeTab === item.id;
           return (
-            <button key={item.id} type="button" title={compact ? item.label : undefined} aria-label={compact ? item.label : undefined} onClick={() => { setActiveTab(item.id); setMobileNavOpen(false); }} className={`relative w-full flex items-center ${compact ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2'} rounded-lg text-xs font-semibold transition-colors cursor-pointer ${active ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'text-slate-700 hover:bg-slate-100 border border-transparent'}`}>
+            <button key={item.id} type="button" title={compact ? item.label : undefined} aria-label={compact ? item.label : undefined} onClick={() => { setActiveTab(item.id); setMobileNavOpen(false); }} className={`relative w-full flex items-center ${compact ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2'} rounded-lg text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.985] cursor-pointer ${active ? 'bg-blue-50/90 text-blue-700 border border-blue-200/90 shadow-[0_1px_2px_rgba(37,99,235,0.06)]' : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900 border border-transparent'}`}>
               <span className={`flex items-center ${compact ? 'justify-center' : 'gap-2.5 min-w-0'}`}>{item.icon}{!compact && <span className="truncate">{item.label}</span>}</span>
-              {item.badge !== undefined && (compact ? <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-blue-600 text-white font-mono-tabular text-[10px] leading-4 text-center">{item.badge > 99 ? '99+' : item.badge}</span> : <span className={`font-mono-tabular text-[11px] px-1.5 py-0.5 rounded-md ${active ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-700'}`}>{item.badge}</span>)}
+              {item.badge !== undefined && (compact ? <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-blue-600 text-white font-mono-tabular text-[10px] leading-4 text-center">{item.badge > 99 ? '99+' : item.badge}</span> : <span className={`font-mono-tabular text-[11px] px-1.5 py-0.5 rounded-md transition-colors ${active ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-700'}`}>{item.badge}</span>)}
             </button>
           );
         })}
@@ -192,7 +192,10 @@ export function App() {
           </div>
         )}
 
-        <SupportLink compact={compact} className={`w-full ${compact ? 'justify-center' : 'justify-between gap-2'}`} />
+        <div className={compact ? 'space-y-1.5' : 'grid grid-cols-2 gap-2'}>
+          <SupportLink compact={compact} className={`w-full ${compact ? 'justify-center' : 'justify-between gap-2'}`} />
+          <GitHubLink compact={compact} className={`w-full ${compact ? 'justify-center' : 'justify-between gap-2'}`} />
+        </div>
 
         <div className={compact ? 'space-y-1.5' : 'grid grid-cols-2 gap-2'}>
           <button type="button" onClick={() => setSettingsOpen(true)} title={compact ? t('win_settings') : undefined} aria-label={t('win_settings')} className="c-btn w-full px-2.5 py-1.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700"><Settings className="w-3.5 h-3.5 shrink-0" />{!compact && <span className="truncate">{t('win_settings')}</span>}</button>
@@ -203,47 +206,50 @@ export function App() {
   );
 
   return (
-    <div className="min-h-dvh bg-slate-50 flex">
+    <div className="min-h-dvh cadence-workspace-surface flex">
       <aside className="hidden md:block lg:hidden w-[68px] shrink-0 sticky top-0 h-dvh">{renderSidebar(true)}</aside>
-      <aside className={`hidden lg:block shrink-0 sticky top-0 h-dvh transition-[width] duration-150 ease-out ${sidebarCollapsed ? 'w-[68px]' : 'w-60 xl:w-64'}`}>{renderSidebar(sidebarCollapsed)}</aside>
+      <aside className={`hidden lg:block shrink-0 sticky top-0 h-dvh transition-[width] duration-200 ease-out ${sidebarCollapsed ? 'w-[68px]' : 'w-60 xl:w-64'}`}>{renderSidebar(sidebarCollapsed)}</aside>
       {mobileNavOpen && (
         <div className="fixed inset-0 z-40 md:hidden flex" onMouseDown={(e) => { if (e.target === e.currentTarget) setMobileNavOpen(false); }}>
-          <div className="fixed inset-0 bg-slate-900/40" />
-          <div className="relative z-10 w-64 max-w-[82vw] h-full">{renderSidebar(false, true)}</div>
+          <div className="cadence-backdrop-in fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]" />
+          <div className="cadence-drawer-enter relative z-10 w-64 max-w-[82vw] h-full">{renderSidebar(false, true)}</div>
         </div>
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="md:hidden sticky top-0 z-30 bg-white border-b border-slate-200 px-3.5 py-2.5 flex items-center justify-between gap-2.5">
-          <button type="button" onClick={() => setMobileNavOpen(true)} className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer shrink-0" aria-label={t('win_open_nav')}><Menu className="w-4 h-4" /></button>
+        <header className="md:hidden sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/90 px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+          <button type="button" onClick={() => setMobileNavOpen(true)} className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer shrink-0" aria-label={t('win_open_nav')}><Menu className="w-4 h-4" /></button>
           <div className="flex items-center gap-2 min-w-0">
             <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
             <span className="text-sm font-bold text-slate-900 truncate">{navItems.find((i) => i.id === activeTab)?.label ?? t('app_name')}</span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <SupportLink iconOnly />
-            <button type="button" onClick={() => setSettingsOpen(true)} className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer shrink-0" aria-label={t('win_settings')}><Settings className="w-4 h-4" /></button>
+            <GitHubLink iconOnly />
+            <button type="button" onClick={() => setSettingsOpen(true)} className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer shrink-0" aria-label={t('win_settings')}><Settings className="w-4 h-4" /></button>
           </div>
         </header>
 
         <main className="flex-1 min-w-0 @container w-full max-w-[1600px] mx-auto px-3.5 sm:px-5 lg:px-7 py-4 sm:py-6 space-y-5">
-          {data.streamError && <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /><span>{data.streamError}</span></div>}
+          {data.streamError && <div className="cadence-page-enter p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /><span>{data.streamError}</span></div>}
           {feedbackMsg && (
-            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-900 flex items-center justify-between gap-3">
+            <div className="cadence-page-enter p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-900 flex items-center justify-between gap-3 shadow-xs">
               <div className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /><span>{feedbackMsg}</span></div>
               <button type="button" onClick={() => showFeedback('')} className="text-emerald-700 hover:text-emerald-950 font-semibold cursor-pointer whitespace-nowrap shrink-0">{t('win_dismiss')}</button>
             </div>
           )}
 
-          {activeTab === CadenceTab.OVERVIEW && <OverviewScreen data={data} onNavigate={setActiveTab} onQuickLogReport={() => openLogReport(null)} onQuickRequestChange={() => openChangeRequestModal(null)} />}
-          {activeTab === CadenceTab.MY_SCHEDULE && <MyScheduleScreen data={data} onNavigate={setActiveTab} onInspectShift={setInspectedShift} onRequestChange={openChangeRequestModal} onLogReportForShift={openLogReport} onShowFeedback={showFeedback} />}
-          {activeTab === CadenceTab.SCHEDULE && <ScheduleFairnessScreen data={data} onNavigate={setActiveTab} onInspectShift={setInspectedShift} onOpenAddShift={setAddShiftDefaultDate} onOpenSubmitAvailability={() => setAvailabilityOpen(true)} onOpenWeekSlots={() => setWeekSlotsOpen(true)} onRequestChangeForShift={openChangeRequestModal} onCommitFairnessPlan={actions.commitFairnessPlan} onCommitOpenShiftPlan={actions.commitOpenShiftPlan} onGenerateWeeklySchedule={actions.generateWeeklySchedule} onWithdrawSubmission={actions.withdrawSubmission} onShowFeedback={showFeedback} />}
-          {activeTab === CadenceTab.REPORTS && <ShiftReportsScreen data={data} prelinkedShift={prelinkedReportShift} openLogModalInitially={openReportModalOnNav} onConsumedInitialModal={() => setOpenReportModalOnNav(false)} onSubmitReport={actions.submitShiftReport} onVerifyOrFlag={actions.verifyOrFlagReport} onShowFeedback={showFeedback} />}
-          {activeTab === CadenceTab.APPROVALS && <ManagerApprovalsScreen data={data} onNavigate={setActiveTab} onOpenNewRequest={() => openChangeRequestModal(null)} onDecideChange={actions.decideScheduleChange} onAcceptAllPending={actions.acceptAllPending} onShowFeedback={showFeedback} />}
-          {activeTab === CadenceTab.HISTORY && <ShiftHistoryScreen data={data} />}
-          {activeTab === CadenceTab.TEAM && <TeamHoursScreen data={data} onAddRosterStaff={actions.addRosterStaff} onToggleManagerRole={actions.toggleManagerRole} onSeedSampleData={actions.seedSampleData} onShowFeedback={showFeedback} />}
-          {activeTab === CadenceTab.TIME_OFF && <TimeOffRequestsScreen data={data} onCreateRequest={actions.createTimeOffRequest} onWithdrawRequest={actions.withdrawTimeOffRequest} onDecideRequest={actions.decideTimeOffRequest} onShowFeedback={showFeedback} />}
-          {activeTab === CadenceTab.NOTIFICATIONS && <NotificationsScreen data={data} onMarkRead={actions.markNotificationRead} onMarkAllRead={actions.markAllNotificationsRead} onSendTestAlert={actions.sendTestAlert} onShowFeedback={showFeedback} />}
+          <div key={activeTab} className="cadence-page-enter space-y-5">
+            {activeTab === CadenceTab.OVERVIEW && <OverviewScreen data={data} onNavigate={setActiveTab} onQuickLogReport={() => openLogReport(null)} onQuickRequestChange={() => openChangeRequestModal(null)} />}
+            {activeTab === CadenceTab.MY_SCHEDULE && <MyScheduleScreen data={data} onNavigate={setActiveTab} onInspectShift={setInspectedShift} onRequestChange={openChangeRequestModal} onLogReportForShift={openLogReport} onShowFeedback={showFeedback} />}
+            {activeTab === CadenceTab.SCHEDULE && <ScheduleFairnessScreen data={data} onNavigate={setActiveTab} onInspectShift={setInspectedShift} onOpenAddShift={setAddShiftDefaultDate} onOpenSubmitAvailability={() => setAvailabilityOpen(true)} onOpenWeekSlots={() => setWeekSlotsOpen(true)} onRequestChangeForShift={openChangeRequestModal} onCommitFairnessPlan={actions.commitFairnessPlan} onCommitOpenShiftPlan={actions.commitOpenShiftPlan} onGenerateWeeklySchedule={actions.generateWeeklySchedule} onWithdrawSubmission={actions.withdrawSubmission} onShowFeedback={showFeedback} />}
+            {activeTab === CadenceTab.REPORTS && <ShiftReportsScreen data={data} prelinkedShift={prelinkedReportShift} openLogModalInitially={openReportModalOnNav} onConsumedInitialModal={() => setOpenReportModalOnNav(false)} onSubmitReport={actions.submitShiftReport} onVerifyOrFlag={actions.verifyOrFlagReport} onShowFeedback={showFeedback} />}
+            {activeTab === CadenceTab.APPROVALS && <ManagerApprovalsScreen data={data} onNavigate={setActiveTab} onOpenNewRequest={() => openChangeRequestModal(null)} onDecideChange={actions.decideScheduleChange} onAcceptAllPending={actions.acceptAllPending} onShowFeedback={showFeedback} />}
+            {activeTab === CadenceTab.HISTORY && <ShiftHistoryScreen data={data} />}
+            {activeTab === CadenceTab.TEAM && <TeamHoursScreen data={data} onAddRosterStaff={actions.addRosterStaff} onToggleManagerRole={actions.toggleManagerRole} onSeedSampleData={actions.seedSampleData} onShowFeedback={showFeedback} />}
+            {activeTab === CadenceTab.TIME_OFF && <TimeOffRequestsScreen data={data} onCreateRequest={actions.createTimeOffRequest} onWithdrawRequest={actions.withdrawTimeOffRequest} onDecideRequest={actions.decideTimeOffRequest} onShowFeedback={showFeedback} />}
+            {activeTab === CadenceTab.NOTIFICATIONS && <NotificationsScreen data={data} onMarkRead={actions.markNotificationRead} onMarkAllRead={actions.markAllNotificationsRead} onSendTestAlert={actions.sendTestAlert} onShowFeedback={showFeedback} />}
+          </div>
         </main>
       </div>
 

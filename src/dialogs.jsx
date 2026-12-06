@@ -31,7 +31,7 @@ import {
 } from './utils';
 import { isTauriDesktop, openExternalUrl, tryInvoke } from './bridge';
 import { useI18n } from './i18nStore';
-import { ModalShell, ShiftStatusChip, StatusChip, SupportLink } from './ui';
+import { ModalShell, PlatformLinks, ShiftStatusChip, StatusChip, SupportLink } from './ui';
 
 export function ProfileSettingsDialog({ open, profile, appVersion, updateResult, checkingUpdate, onClose, onSavePreferences, onCheckForUpdates, onOpenUpdateDialog, onSignOut }) {
   const { preference, languages, setLanguagePreference, t } = useI18n();
@@ -104,7 +104,7 @@ export function ProfileSettingsDialog({ open, profile, appVersion, updateResult,
             <input type="checkbox" checked={pushEnabled} onChange={(e) => setPushEnabled(e.target.checked)} className="w-4 h-4 rounded accent-blue-600 cursor-pointer" />
           </label>
         </div>
-        <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50 space-y-2">
+        <div className="pt-4 border-t border-slate-200/80 space-y-2">
           <div>
             <label htmlFor="cadence-lang-select" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900"><Globe className="w-3.5 h-3.5 text-blue-600 shrink-0" /><span>{t('language_label')}</span></label>
             <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{t('language_picker_subtitle')}</p>
@@ -113,7 +113,7 @@ export function ProfileSettingsDialog({ open, profile, appVersion, updateResult,
             {languages.map((opt) => <option key={opt.code} value={opt.code}>{opt.code === 'system' ? t(opt.labelKey) : opt.nativeLabel === t(opt.labelKey) ? opt.nativeLabel : `${opt.nativeLabel} — ${t(opt.labelKey)}`}</option>)}
           </select>
         </div>
-        <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50 space-y-2.5">
+        <div className="pt-4 border-t border-slate-200/80 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-xs font-bold text-slate-900">{t('win_current_win_ver')}</div>
@@ -130,6 +130,13 @@ export function ProfileSettingsDialog({ open, profile, appVersion, updateResult,
               <button type="button" onClick={() => { onClose(); onOpenUpdateDialog(); }} className="c-btn c-btn-ok"><Download className="w-3.5 h-3.5 shrink-0" /><span>{t('win_view_release_format', updateResult.latest.versionName)}</span></button>
             )}
           </div>
+        </div>
+        <div className="pt-4 border-t border-slate-200/80 space-y-2.5">
+          <div>
+            <div className="text-xs font-bold text-slate-900">{t('platforms_section_title')}</div>
+            <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{t('platforms_section_subtitle')}</p>
+          </div>
+          <PlatformLinks variant="cards" />
         </div>
       </form>
     </ModalShell>

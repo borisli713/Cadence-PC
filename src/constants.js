@@ -1,5 +1,9 @@
 export const APP_DEFAULT_VERSION = '1.2.0';
 export const CADENCE_SUPPORT_URL = 'https://support.ngnltet.org/';
+export const CADENCE_WEB_URL = 'https://cadence.ngnltet.org/';
+export const CADENCE_WINDOWS_URL = 'https://borisli713.github.io/Cadence-PC/';
+export const CADENCE_MOBILE_URL = 'https://borisli713.github.io/Cadence-Mobile/';
+export const CADENCE_GITHUB_URL = 'https://github.com/borisli713/Cadence-PC';
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'yatheili713@gmail.com';
 
 export const UserRole = { STAFF: 'staff', MANAGER: 'manager' };
