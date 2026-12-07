@@ -71,83 +71,87 @@ const NOTIF_TONE = {
   [NotificationCategory.FAIRNESS_REBALANCED]: 'violet',
 };
 
-export function SupportLink({ className = '', compact = false, iconOnly = false }) {
-  const { t } = useI18n();
-  const handleClick = (e) => {
-    if (isTauriDesktop()) {
-      e.preventDefault();
-      void openExternalUrl(CADENCE_SUPPORT_URL);
-    }
-  };
-  if (iconOnly) {
+function ExternalLinkControl({ url, title, ariaLabel, className = '', children }) {
+  if (isTauriDesktop()) {
     return (
-      <a
-        href={CADENCE_SUPPORT_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        title={t('win_support')}
-        aria-label={t('win_support')}
-        onClick={handleClick}
-        className={`p-1.5 rounded-lg border border-slate-200 text-blue-600 hover:bg-blue-50 cursor-pointer shrink-0 ${className}`}
+      <button
+        type="button"
+        title={title}
+        aria-label={ariaLabel}
+        onClick={() => void openExternalUrl(url)}
+        className={`text-left cursor-pointer ${className}`}
       >
-        <LifeBuoy className="w-4 h-4" />
-      </a>
+        {children}
+      </button>
     );
   }
   return (
     <a
-      href={CADENCE_SUPPORT_URL}
+      href={url}
       target="_blank"
       rel="noopener noreferrer"
+      title={title}
+      aria-label={ariaLabel}
+      className={className}
+    >
+      {children}
+    </a>
+  );
+}
+
+export function SupportLink({ className = '', compact = false, iconOnly = false }) {
+  const { t } = useI18n();
+  if (iconOnly) {
+    return (
+      <ExternalLinkControl
+        url={CADENCE_SUPPORT_URL}
+        title={t('win_support')}
+        ariaLabel={t('win_support')}
+        className={`inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 text-blue-600 hover:bg-blue-50 cursor-pointer shrink-0 ${className}`}
+      >
+        <LifeBuoy className="w-4 h-4" />
+      </ExternalLinkControl>
+    );
+  }
+  return (
+    <ExternalLinkControl
+      url={CADENCE_SUPPORT_URL}
       title={compact ? t('win_support') : undefined}
-      aria-label={t('win_support')}
-      onClick={handleClick}
+      ariaLabel={t('win_support')}
       className={`group c-btn border border-slate-200 bg-white hover:bg-blue-50/70 hover:border-blue-200 hover:text-blue-700 text-slate-700 ${compact ? 'px-2 py-2' : 'px-3 py-1.5'} ${className}`}
     >
       <LifeBuoy className="w-3.5 h-3.5 text-blue-600 shrink-0" />
       {!compact && <span className="truncate">{t('win_support')}</span>}
       {!compact && <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-150 shrink-0" />}
-    </a>
+    </ExternalLinkControl>
   );
 }
 
 export function GitHubLink({ className = '', compact = false, iconOnly = false }) {
   const { t } = useI18n();
-  const handleClick = (e) => {
-    if (isTauriDesktop()) {
-      e.preventDefault();
-      void openExternalUrl(CADENCE_GITHUB_URL);
-    }
-  };
   if (iconOnly) {
     return (
-      <a
-        href={CADENCE_GITHUB_URL}
-        target="_blank"
-        rel="noopener noreferrer"
+      <ExternalLinkControl
+        url={CADENCE_GITHUB_URL}
         title={t('platform_github_cd')}
-        aria-label={t('platform_github_cd')}
-        onClick={handleClick}
-        className={`p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 ${className}`}
+        ariaLabel={t('platform_github_cd')}
+        className={`inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 ${className}`}
       >
         <Github className="w-4 h-4" />
-      </a>
+      </ExternalLinkControl>
     );
   }
   return (
-    <a
-      href={CADENCE_GITHUB_URL}
-      target="_blank"
-      rel="noopener noreferrer"
+    <ExternalLinkControl
+      url={CADENCE_GITHUB_URL}
       title={compact ? t('platform_github_cd') : t('platform_github_title')}
-      aria-label={t('platform_github_cd')}
-      onClick={handleClick}
+      ariaLabel={t('platform_github_cd')}
       className={`group c-btn border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900 text-slate-700 ${compact ? 'px-2 py-2' : 'px-3 py-1.5'} ${className}`}
     >
       <Github className="w-3.5 h-3.5 text-slate-700 shrink-0" />
       {!compact && <span className="truncate">{t('install_source_github')}</span>}
       {!compact && <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-slate-700 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-150 shrink-0" />}
-    </a>
+    </ExternalLinkControl>
   );
 }
 
@@ -188,29 +192,19 @@ export function PlatformLinks({ variant = 'cards', className = '' }) {
     },
   ];
 
-  const handleLinkClick = (e, url) => {
-    if (isTauriDesktop()) {
-      e.preventDefault();
-      void openExternalUrl(url);
-    }
-  };
-
   if (variant === 'compact') {
     return (
       <div className={`flex flex-wrap items-center justify-center gap-1.5 ${className}`}>
         {items.map(({ id, url, title, aria, icon: Icon }) => (
-          <a
+          <ExternalLinkControl
             key={id}
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={aria}
-            onClick={(e) => handleLinkClick(e, url)}
+            url={url}
+            ariaLabel={aria}
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-900 transition-colors"
           >
             <Icon className="w-3.5 h-3.5 text-slate-500 shrink-0" />
             <span>{title}</span>
-          </a>
+          </ExternalLinkControl>
         ))}
       </div>
     );
@@ -219,13 +213,10 @@ export function PlatformLinks({ variant = 'cards', className = '' }) {
   return (
     <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${className}`}>
       {items.map(({ id, url, title, subtitle, aria, icon: Icon }) => (
-        <a
+        <ExternalLinkControl
           key={id}
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={aria}
-          onClick={(e) => handleLinkClick(e, url)}
+          url={url}
+          ariaLabel={aria}
           className="group flex items-center justify-between gap-2.5 p-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50/90 hover:border-blue-300 hover:-translate-y-0.5 hover:shadow-xs active:scale-[0.99] transition-[background-color,border-color,transform,box-shadow] duration-150 ease-out min-w-0"
         >
           <div className="flex items-center gap-2.5 min-w-0">
@@ -238,7 +229,7 @@ export function PlatformLinks({ variant = 'cards', className = '' }) {
             </div>
           </div>
           <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-150 shrink-0" />
-        </a>
+        </ExternalLinkControl>
       ))}
     </div>
   );

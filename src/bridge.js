@@ -20,18 +20,40 @@ export async function tryInvoke(cmd, args) {
 export const getDesktopAppVersion = async () =>
   (await tryInvoke('get_app_version')) ?? APP_DEFAULT_VERSION;
 
+const RECENT_OPEN_WINDOW_MS = 750;
+const recentOpenedUrls = new Map();
+
 export async function openExternalUrl(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return;
+  }
+
+  const normalized = parsed.toString();
+  const now = Date.now();
+  const last = recentOpenedUrls.get(normalized) ?? 0;
+  if (now - last < RECENT_OPEN_WINDOW_MS) {
+    return;
+  }
+  recentOpenedUrls.set(normalized, now);
+
   if (isTauriDesktop()) {
     try {
       const { open } = await import('@tauri-apps/plugin-shell');
-      await open(url);
-      return;
+      await open(normalized);
     } catch {
-      // Fallback to DOM anchor
+      // Avoid falling back to a target="_blank" anchor in WebView2 so links never double-open
     }
+    return;
   }
+
   const a = document.createElement('a');
-  a.href = url;
+  a.href = normalized;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
   document.body.appendChild(a);

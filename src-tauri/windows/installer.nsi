@@ -1,9 +1,6 @@
 Unicode true
 ManifestDPIAware true
-; Add in `dpiAwareness` `PerMonitorV2` to manifest for Windows 10 1607+ (note this should not affect lower versions since they should be able to ignore this and pick up `dpiAware` `true` set by `ManifestDPIAware true`)
-; Currently undocumented on NSIS's website but is in the Docs folder of source tree, see
-; https://github.com/kichik/nsis/blob/5fc0b87b819a9eec006df4967d08e522ddd651c9/Docs/src/attributes.but#L286-L300
-; https://github.com/tauri-apps/tauri/pull/10106
+; Add in `dpiAwareness` `PerMonitorV2` to manifest for Windows 10 1607+
 ManifestDPIAwareness PerMonitorV2
 
 !if "{{compression}}" == "none"
@@ -14,12 +11,12 @@ ManifestDPIAwareness PerMonitorV2
 !endif
 
 ; Keep above !include to stay ahead of any plugin command
-; see https://github.com/tauri-apps/tauri/pull/15422#discussion_r3289239624
 {{#if signed_plugins_path}}
 !addplugindir "{{signed_plugins_path}}"
 {{/if}}
 
 !include MUI2.nsh
+!include nsDialogs.nsh
 !include FileFunc.nsh
 !include x64.nsh
 !include WordFunc.nsh
@@ -78,13 +75,34 @@ Var WixMode
 Var SeamlessUpgrade
 Var OldMainBinaryName
 
+; Modern single-screen UI state
+Var Dialog
+Var IconHandle
+Var InstallPathInput
+Var BrowseFolderBtn
+Var DesktopCheckbox
+Var CreateDesktopShortcutState
+Var LaunchAppCheckbox
+Var LaunchAppCheckboxState
+Var FontDisplay
+Var FontSubtitle
+Var FontSection
+Var FontBody
+Var FontMuted
+Var FontBtnPrimary
+Var FontBtnSecondary
+
 Name "${PRODUCTNAME}"
-BrandingText "${COPYRIGHT}"
+Caption "${PRODUCTNAME} Setup"
+UninstallCaption "Uninstall ${PRODUCTNAME}"
+BrandingText " "
 OutFile "${OUTFILE}"
 
-; We don't actually use this value as default install path,
-; it's just for nsis to append the product name folder in the directory selector
-; https://nsis.sourceforge.io/Reference/InstallDir
+!if "${INSTALLERICON}" != ""
+  ReserveFile "${INSTALLERICON}"
+!endif
+
+; Append product folder name automatically in folder picker
 !define PLACEHOLDER_INSTALL_DIR "placeholder\${PRODUCTNAME}"
 InstallDir "${PLACEHOLDER_INSTALL_DIR}"
 
@@ -129,34 +147,28 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
   !include MultiUser.nsh
 !endif
 
-; Installer icon
+; Installer & Uninstaller icons
 !if "${INSTALLERICON}" != ""
   !define MUI_ICON "${INSTALLERICON}"
 !endif
 
-; Installer sidebar image
 !if "${SIDEBARIMAGE}" != ""
   !define MUI_WELCOMEFINISHPAGE_BITMAP "${SIDEBARIMAGE}"
 !endif
 
-; Enable header images for installer and uninstaller pages when either image is configured.
 !if "${HEADERIMAGE}" != ""
   !define MUI_HEADERIMAGE
+  !define MUI_HEADERIMAGE_RIGHT
+  !define MUI_HEADERIMAGE_BITMAP "${HEADERIMAGE}"
 !else if "${UNINSTALLERHEADERIMAGE}" != ""
   !define MUI_HEADERIMAGE
+  !define MUI_HEADERIMAGE_RIGHT
 !endif
 
-; Installer header image
-!if "${HEADERIMAGE}" != ""
-  !define MUI_HEADERIMAGE_BITMAP "${HEADERIMAGE}"
-!endif
-
-; Uninstaller header image
 !if "${UNINSTALLERHEADERIMAGE}" != ""
   !define MUI_HEADERIMAGE_UNBITMAP "${UNINSTALLERHEADERIMAGE}"
 !endif
 
-; Uninstaller icon
 !if "${UNINSTALLERICON}" != ""
   !define MUI_UNICON "${UNINSTALLERICON}"
 !endif
@@ -166,47 +178,258 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_LANGDLL_REGISTRY_KEY "${MANUPRODUCTKEY}"
 !define MUI_LANGDLL_REGISTRY_VALUENAME "Installer Language"
 
-; Light Modern Commercial Theme
+; Modern Light Surface Theme
 !define MUI_BGCOLOR "FFFFFF"
+!define MUI_HEADER_TRANSPARENT_TEXT
 !define MUI_INSTFILESPAGE_PROGRESSBAR "smooth"
-!define MUI_WELCOMEPAGE_TITLE "Welcome to ${PRODUCTNAME} Setup"
-!define MUI_WELCOMEPAGE_TEXT "Setup will install ${PRODUCTNAME} ${VERSION} on your computer.$\r$\n$\r$\nIf an earlier version is already installed, it will be automatically removed while keeping all of your account data and settings intact.$\r$\n$\r$\nClick Next or Install to continue."
+ShowInstDetails nevershow
+ShowUninstDetails nevershow
 
-; Installer pages, must be ordered as they appear
-; 1. Welcome Page
-!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
-!define MUI_PAGE_CUSTOMFUNCTION_SHOW WelcomeShow
-!insertmacro MUI_PAGE_WELCOME
+; Shared Chrome & Typography Helper (Windows 11 DWM rounded corners + white titlebar + clean footer)
+!macro __CADENCE_STYLE_CHROME
+  ; DWMWA_WINDOW_CORNER_PREFERENCE=33 (2=Round), CAPTION_COLOR=35 (White), TEXT_COLOR=36 (Slate 900), BORDER_COLOR=34 (Slate 200)
+  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 33, *i 2, i 4) i .r0'
+  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 35, *i 0x00FFFFFF, i 4) i .r0'
+  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 36, *i 0x002A170F, i 4) i .r0'
+  System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 34, *i 0x00F0E8E2, i 4) i .r0'
 
-Function WelcomeShow
+  ; Hide legacy branding watermark (1028) & Win95 etched divider lines (1035, 1045, 1256)
+  GetDlgItem $0 $HWNDPARENT 1028
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $HWNDPARENT 1035
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $HWNDPARENT 1045
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $HWNDPARENT 1256
+  ShowWindow $0 ${SW_HIDE}
+
+  ; Apply crisp Segoe UI fonts to action buttons
+  CreateFont $FontBtnPrimary "Segoe UI" 9 600
+  CreateFont $FontBtnSecondary "Segoe UI" 9 400
+  GetDlgItem $0 $HWNDPARENT 1
+  SendMessage $0 ${WM_SETFONT} $FontBtnPrimary 1
+  GetDlgItem $0 $HWNDPARENT 2
+  SendMessage $0 ${WM_SETFONT} $FontBtnSecondary 1
+  GetDlgItem $0 $HWNDPARENT 3
+  SendMessage $0 ${WM_SETFONT} $FontBtnSecondary 1
+!macroend
+
+!macro __CADENCE_HIDE_STANDARD_HEADER
+  GetDlgItem $0 $HWNDPARENT 1034
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $HWNDPARENT 1037
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $HWNDPARENT 1038
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $HWNDPARENT 1046
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $HWNDPARENT 1018
+  ShowWindow $0 ${SW_HIDE}
+!macroend
+
+!macro __CADENCE_STYLE_HEADER_TEXT
+  CreateFont $FontSection "Segoe UI" 10 600
+  CreateFont $FontMuted "Segoe UI" 9 400
+  GetDlgItem $0 $HWNDPARENT 1037
+  SendMessage $0 ${WM_SETFONT} $FontSection 1
+  SetCtlColors $0 "0F172A" "FFFFFF"
+  GetDlgItem $0 $HWNDPARENT 1038
+  SendMessage $0 ${WM_SETFONT} $FontMuted 1
+  SetCtlColors $0 "64748B" "FFFFFF"
+!macroend
+
+!macro __CADENCE_INIT_FONTS
+  CreateFont $FontDisplay "Segoe UI" 15 600
+  CreateFont $FontSubtitle "Segoe UI" 9 400
+  CreateFont $FontSection "Segoe UI" 9 600
+  CreateFont $FontBody "Segoe UI" 9 400
+  CreateFont $FontMuted "Segoe UI" 8 400
+!macroend
+
+!macro __CADENCE_LOAD_HERO_ICON ICON_CTRL
+  !if "${INSTALLERICON}" != ""
+    InitPluginsDir
+    File "/oname=$PLUGINSDIR\cadence.ico" "${INSTALLERICON}"
+    System::Call "user32::GetDpiForWindow(p $HWNDPARENT) i .r2"
+    ${If} $2 <= 0
+      StrCpy $2 96
+    ${EndIf}
+    IntOp $3 48 * $2
+    IntOp $3 $3 / 96
+    System::Call 'user32::LoadImageW(p 0, w "$PLUGINSDIR\cadence.ico", i 1, i r3, i r3, i 0x0010) p .r4'
+    ${If} $4 <> 0
+      StrCpy $IconHandle $4
+      SendMessage ${ICON_CTRL} 0x0170 $IconHandle 0
+    ${EndIf}
+  !endif
+!macroend
+
+; ============================================================================
+; Installer Pages (Streamlined 3-screen modern flow: Setup -> Progress -> Ready)
+; ============================================================================
+
+; 1. Single-screen Modern Setup Card (replaces traditional Welcome + Directory + Start Menu wizards)
+Page custom ModernSetupShow ModernSetupLeave
+
+Function ModernSetupShow
+  ${If} $PassiveMode = 1
+    Abort
+  ${EndIf}
+
+  !insertmacro __CADENCE_STYLE_CHROME
+  !insertmacro __CADENCE_HIDE_STANDARD_HEADER
+  !insertmacro __CADENCE_INIT_FONTS
+
+  ; Hide < Back button and set primary CTA label
+  GetDlgItem $0 $HWNDPARENT 3
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $HWNDPARENT 1
   ${If} $SeamlessUpgrade = 1
-    GetDlgItem $0 $HWNDPARENT 1
+    SendMessage $0 ${WM_SETTEXT} 0 "STR:&Update Now"
+  ${Else}
     SendMessage $0 ${WM_SETTEXT} 0 "STR:&Install"
+  ${EndIf}
+
+  nsDialogs::Create 1044
+  Pop $Dialog
+  ${If} $Dialog == error
+    Abort
+  ${EndIf}
+  SetCtlColors $Dialog "0F172A" "FFFFFF"
+
+  ; Top Cadence cobalt accent bar
+  ${NSD_CreateLabel} 0u 0u 100% 2u ""
+  Pop $0
+  SetCtlColors $0 "" "2563EB"
+
+  ; High-DPI application icon
+  nsDialogs::CreateControl STATIC ${WS_CHILD}|${WS_VISIBLE}|${WS_CLIPSIBLINGS}|0x00000003|0x00000200 0 20u 16u 32u 32u ""
+  Pop $0
+  SetCtlColors $0 "" "FFFFFF"
+  !insertmacro __CADENCE_LOAD_HERO_ICON $0
+
+  ; Headline + version subtitle
+  ${If} $SeamlessUpgrade = 1
+    ${NSD_CreateLabel} 62u 15u 250u 18u "Update ${PRODUCTNAME} to v${VERSION}"
+  ${Else}
+    ${NSD_CreateLabel} 62u 15u 250u 18u "Install ${PRODUCTNAME}"
+  ${EndIf}
+  Pop $0
+  SendMessage $0 ${WM_SETFONT} $FontDisplay 1
+  SetCtlColors $0 "0F172A" "FFFFFF"
+
+  ${NSD_CreateLabel} 62u 35u 250u 13u "Version ${VERSION}  ·  Shift Reporting & Fair Scheduling"
+  Pop $0
+  SendMessage $0 ${WM_SETFONT} $FontSubtitle 1
+  SetCtlColors $0 "64748B" "FFFFFF"
+
+  ; Hairline separator under hero header
+  ${NSD_CreateLabel} 20u 56u 292u 1 ""
+  Pop $0
+  SetCtlColors $0 "" "E2E8F0"
+
+  ; Value / upgrade preservation description
+  ${If} $SeamlessUpgrade = 1
+    ${NSD_CreateLabel} 20u 64u 292u 24u "An earlier installation was detected and will be updated seamlessly. All account sessions, schedules, and local settings remain intact."
+  ${Else}
+    ${NSD_CreateLabel} 20u 64u 292u 24u "Configures the Cadence desktop app on your device with WebView2 runtime verification, deep-link support, and built-in updates."
+  ${EndIf}
+  Pop $0
+  SendMessage $0 ${WM_SETFONT} $FontBody 1
+  SetCtlColors $0 "475569" "FFFFFF"
+
+  ; Install location section
+  ${NSD_CreateLabel} 20u 94u 200u 11u "Install location"
+  Pop $0
+  SendMessage $0 ${WM_SETFONT} $FontSection 1
+  SetCtlColors $0 "1E293B" "FFFFFF"
+
+  ${NSD_CreateText} 20u 107u 226u 15u "$INSTDIR"
+  Pop $InstallPathInput
+  SendMessage $InstallPathInput ${WM_SETFONT} $FontBody 1
+  SetCtlColors $InstallPathInput "0F172A" "F8FAFC"
+
+  ${NSD_CreateButton} 250u 107u 62u 15u "Change..."
+  Pop $BrowseFolderBtn
+  SendMessage $BrowseFolderBtn ${WM_SETFONT} $FontBody 1
+  ${NSD_OnClick} $BrowseFolderBtn OnBrowseInstallDir
+
+  ${If} $SeamlessUpgrade = 1
+    SendMessage $InstallPathInput ${EM_SETREADONLY} 1 0
+    EnableWindow $BrowseFolderBtn 0
+  ${EndIf}
+
+  ; Desktop shortcut toggle (only shown when shortcuts are enabled)
+  ${NSD_CreateCheckbox} 20u 132u 280u 14u "$(createDesktop)"
+  Pop $DesktopCheckbox
+  SendMessage $DesktopCheckbox ${WM_SETFONT} $FontBody 1
+  SetCtlColors $DesktopCheckbox "0F172A" "FFFFFF"
+  ${If} $CreateDesktopShortcutState = 1
+    ${NSD_Check} $DesktopCheckbox
+  ${EndIf}
+  ${If} $NoShortcutMode = 1
+  ${OrIf} $UpdateMode = 1
+    EnableWindow $DesktopCheckbox 0
+  ${EndIf}
+
+  ; Subtle scope footnote
+  !if "${INSTALLMODE}" == "perMachine"
+    ${NSD_CreateLabel} 20u 156u 292u 14u "System-wide installation  ·  Includes Start Menu integration"
+  !else
+    ${NSD_CreateLabel} 20u 156u 292u 14u "Per-user installation  ·  No administrator elevation required"
+  !endif
+  Pop $0
+  SendMessage $0 ${WM_SETFONT} $FontMuted 1
+  SetCtlColors $0 "64748B" "FFFFFF"
+
+  ; Hairline separator above bottom action bar
+  ${NSD_CreateLabel} 0u 192u 100% 1 ""
+  Pop $0
+  SetCtlColors $0 "" "E2E8F0"
+
+  nsDialogs::Show
+FunctionEnd
+
+Function OnBrowseInstallDir
+  Pop $0
+  ${NSD_GetText} $InstallPathInput $1
+  nsDialogs::SelectFolderDialog "Select install folder for ${PRODUCTNAME}" "$1"
+  Pop $0
+  ${If} $0 != "error"
+  ${AndIf} $0 != ""
+    ${NSD_SetText} $InstallPathInput "$0"
   ${EndIf}
 FunctionEnd
 
-; 2. License Page (if defined)
+Function ModernSetupLeave
+  ${If} $SeamlessUpgrade <> 1
+    ${NSD_GetText} $InstallPathInput $0
+    ${If} $0 != ""
+      StrCpy $INSTDIR $0
+    ${EndIf}
+  ${EndIf}
+  ${NSD_GetState} $DesktopCheckbox $CreateDesktopShortcutState
+FunctionEnd
+
+; 2. License Page (only if defined)
 !if "${LICENSE}" != ""
   !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
   !insertmacro MUI_PAGE_LICENSE "${LICENSE}"
 !endif
 
-; 3. Install mode (if it is set to `both`)
+; 3. Install mode (only if set to `both`)
 !if "${INSTALLMODE}" == "both"
   !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
   !insertmacro MULTIUSER_PAGE_INSTALLMODE
 !endif
 
-; 4. Previous installations are upgraded seamlessly inside Section Install (via NSIS_HOOK_PREINSTALL)
-;    without prompting the user or launching a separate uninstaller window.
-;
 ; Find a previous WiX installation and set $R6 to its uninstall registry key, or to "" if none.
 Function FindWixInstall
   StrCpy $R6 ""
   StrCpy $0 0
   wix_loop:
     EnumRegKey $1 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall" $0
-    StrCmp $1 "" wix_loop_done ; Exit loop if there is no more keys to loop on
+    StrCmp $1 "" wix_loop_done
     IntOp $0 $0 + 1
     ReadRegStr $R0 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$1" "DisplayName"
     ReadRegStr $R1 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$1" "Publisher"
@@ -219,55 +442,159 @@ Function FindWixInstall
   wix_loop_done:
 FunctionEnd
 
-; 5. Choose install directory page (skipped automatically when upgrading an existing install)
-!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipDirectoryIfSeamlessUpgrade
-!insertmacro MUI_PAGE_DIRECTORY
-
-; 6. Start menu shortcut page
+; 4. Hidden Start Menu macro registration (required for MUI_STARTMENU_WRITE_* / GETFOLDER without showing an extra wizard page)
 Var AppStartMenuFolder
+!define MUI_PAGE_CUSTOMFUNCTION_PRE Skip
 !if "${STARTMENUFOLDER}" != ""
-  !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
   !define MUI_STARTMENUPAGE_DEFAULTFOLDER "${STARTMENUFOLDER}"
-!else
-  !define MUI_PAGE_CUSTOMFUNCTION_PRE Skip
 !endif
 !insertmacro MUI_PAGE_STARTMENU Application $AppStartMenuFolder
 
-; 7. Installation page
+; 5. Clean Progress Screen (no raw file-extraction log, no Show Details button, auto-advances on completion)
+!define MUI_PAGE_HEADER_TEXT "Installing ${PRODUCTNAME}"
+!define MUI_PAGE_HEADER_SUBTEXT "Version ${VERSION} — Configuring files and shortcuts"
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW InstFilesShow
 !insertmacro MUI_PAGE_INSTFILES
 
-; 8. Finish page
-; Auto-advance straight from installation progress to the Finish page for 1-click completion.
-; Use show readme button in the finish page as a button create a desktop shortcut
-!define MUI_FINISHPAGE_SHOWREADME
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "$(createDesktop)"
-!define MUI_FINISHPAGE_SHOWREADME_FUNCTION CreateOrUpdateDesktopShortcut
-; Show run app after installation.
-!define MUI_FINISHPAGE_RUN
-!define MUI_FINISHPAGE_RUN_FUNCTION RunMainBinary
-!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
-!insertmacro MUI_PAGE_FINISH
+Function InstFilesShow
+  !insertmacro __CADENCE_STYLE_CHROME
+  !insertmacro __CADENCE_STYLE_HEADER_TEXT
+
+  FindWindow $1 "#32770" "" $HWNDPARENT
+  ${If} $1 <> 0
+    SetCtlColors $1 "0F172A" "FFFFFF"
+    CreateFont $FontBody "Segoe UI" 9 400
+    GetDlgItem $0 $1 1006
+    SendMessage $0 ${WM_SETFONT} $FontBody 1
+    SetCtlColors $0 "334155" "FFFFFF"
+    ; Hide "Show details" button & raw extraction list view
+    GetDlgItem $0 $1 1027
+    ShowWindow $0 ${SW_HIDE}
+    GetDlgItem $0 $1 1016
+    ShowWindow $0 ${SW_HIDE}
+  ${EndIf}
+FunctionEnd
+
+; 6. Modern Completion Screen (1-click Finish + optional Launch)
+Page custom ModernFinishShow ModernFinishLeave
+
+Function ModernFinishShow
+  ${If} $PassiveMode = 1
+    Abort
+  ${EndIf}
+
+  !insertmacro __CADENCE_STYLE_CHROME
+  !insertmacro __CADENCE_HIDE_STANDARD_HEADER
+  !insertmacro __CADENCE_INIT_FONTS
+
+  ; Hide < Back and Cancel; set Finish primary button
+  GetDlgItem $0 $HWNDPARENT 3
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $HWNDPARENT 2
+  ShowWindow $0 ${SW_HIDE}
+  GetDlgItem $0 $HWNDPARENT 1
+  SendMessage $0 ${WM_SETTEXT} 0 "STR:&Finish"
+
+  nsDialogs::Create 1044
+  Pop $Dialog
+  ${If} $Dialog == error
+    Abort
+  ${EndIf}
+  SetCtlColors $Dialog "0F172A" "FFFFFF"
+
+  ; Top emerald/cobalt completion accent bar
+  ${NSD_CreateLabel} 0u 0u 100% 2u ""
+  Pop $0
+  SetCtlColors $0 "" "2563EB"
+
+  ; High-DPI application icon
+  nsDialogs::CreateControl STATIC ${WS_CHILD}|${WS_VISIBLE}|${WS_CLIPSIBLINGS}|0x00000003|0x00000200 0 20u 18u 32u 32u ""
+  Pop $0
+  SetCtlColors $0 "" "FFFFFF"
+  !insertmacro __CADENCE_LOAD_HERO_ICON $0
+
+  ${If} $SeamlessUpgrade = 1
+    ${NSD_CreateLabel} 62u 17u 250u 18u "${PRODUCTNAME} updated to v${VERSION}"
+  ${Else}
+    ${NSD_CreateLabel} 62u 17u 250u 18u "${PRODUCTNAME} is ready"
+  ${EndIf}
+  Pop $0
+  SendMessage $0 ${WM_SETFONT} $FontDisplay 1
+  SetCtlColors $0 "0F172A" "FFFFFF"
+
+  ${NSD_CreateLabel} 62u 37u 250u 13u "Installation completed cleanly."
+  Pop $0
+  SendMessage $0 ${WM_SETFONT} $FontSubtitle 1
+  SetCtlColors $0 "64748B" "FFFFFF"
+
+  ${NSD_CreateLabel} 20u 60u 292u 1 ""
+  Pop $0
+  SetCtlColors $0 "" "E2E8F0"
+
+  ${NSD_CreateLabel} 20u 70u 200u 11u "Installed folder"
+  Pop $0
+  SendMessage $0 ${WM_SETFONT} $FontSection 1
+  SetCtlColors $0 "1E293B" "FFFFFF"
+
+  ${NSD_CreateLabel} 20u 83u 292u 14u "$INSTDIR"
+  Pop $0
+  SendMessage $0 ${WM_SETFONT} $FontBody 1
+  SetCtlColors $0 "475569" "FFFFFF"
+
+  ${NSD_CreateLabel} 20u 102u 292u 20u "Shortcuts and protocol handlers are configured. Future desktop releases can update seamlessly while preserving your data."
+  Pop $0
+  SendMessage $0 ${WM_SETFONT} $FontMuted 1
+  SetCtlColors $0 "64748B" "FFFFFF"
+
+  ${NSD_CreateCheckbox} 20u 132u 260u 14u "Launch ${PRODUCTNAME} now"
+  Pop $LaunchAppCheckbox
+  SendMessage $LaunchAppCheckbox ${WM_SETFONT} $FontBody 1
+  SetCtlColors $LaunchAppCheckbox "0F172A" "FFFFFF"
+  ${NSD_Check} $LaunchAppCheckbox
+
+  ${NSD_CreateLabel} 0u 192u 100% 1 ""
+  Pop $0
+  SetCtlColors $0 "" "E2E8F0"
+
+  nsDialogs::Show
+FunctionEnd
+
+Function ModernFinishLeave
+  ${NSD_GetState} $LaunchAppCheckbox $LaunchAppCheckboxState
+  ${If} $LaunchAppCheckboxState = ${BST_CHECKED}
+    Call RunMainBinary
+  ${EndIf}
+FunctionEnd
 
 Function RunMainBinary
   nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" ""
 FunctionEnd
 
-; Uninstaller Pages
-; 1. Confirm uninstall page
+; ============================================================================
+; Uninstaller Pages (Modernized clean light surface)
+; ============================================================================
 Var DeleteAppDataCheckbox
 Var DeleteAppDataCheckboxState
-!define /ifndef WS_EX_LAYOUTRTL         0x00400000
+!define /ifndef WS_EX_LAYOUTRTL 0x00400000
+
+!define MUI_PAGE_HEADER_TEXT "Uninstall ${PRODUCTNAME}"
+!define MUI_PAGE_HEADER_SUBTEXT "Remove ${PRODUCTNAME} from your computer"
+!define MUI_PAGE_CUSTOMFUNCTION_PRE un.SkipIfPassive
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.ConfirmShow
-Function un.ConfirmShow ; Add add a `Delete app data` check box
-  ; $1 inner dialog HWND
-  ; $2 window DPI
-  ; $3 style
-  ; $4 x
-  ; $5 y
-  ; $6 width
-  ; $7 height
-  FindWindow $1 "#32770" "" $HWNDPARENT ; Find inner dialog
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE un.ConfirmLeave
+!insertmacro MUI_UNPAGE_CONFIRM
+
+Function un.ConfirmShow
+  !insertmacro __CADENCE_STYLE_CHROME
+  !insertmacro __CADENCE_STYLE_HEADER_TEXT
+
+  FindWindow $1 "#32770" "" $HWNDPARENT
+  SetCtlColors $1 "0F172A" "FFFFFF"
+
   System::Call "user32::GetDpiForWindow(p r1) i .r2"
+  ${If} $2 <= 0
+    StrCpy $2 96
+  ${EndIf}
   ${If} $(^RTL) = 1
     StrCpy $3 "${__NSD_CheckBox_EXSTYLE} | ${WS_EX_LAYOUTRTL}"
     IntOp $4 50 * $2
@@ -284,26 +611,39 @@ Function un.ConfirmShow ; Add add a `Delete app data` check box
   IntOp $7 $7 / 96
   System::Call 'user32::CreateWindowEx(i r3, w "${__NSD_CheckBox_CLASS}", w "$(deleteAppData)", i ${__NSD_CheckBox_STYLE}, i r4, i r5, i r6, i r7, p r1, i0, i0, i0) i .s'
   Pop $DeleteAppDataCheckbox
-  SendMessage $HWNDPARENT ${WM_GETFONT} 0 0 $1
-  SendMessage $DeleteAppDataCheckbox ${WM_SETFONT} $1 1
+  CreateFont $FontBody "Segoe UI" 9 400
+  SendMessage $DeleteAppDataCheckbox ${WM_SETFONT} $FontBody 1
+  SetCtlColors $DeleteAppDataCheckbox "0F172A" "FFFFFF"
 FunctionEnd
-!define MUI_PAGE_CUSTOMFUNCTION_LEAVE un.ConfirmLeave
+
 Function un.ConfirmLeave
   SendMessage $DeleteAppDataCheckbox ${BM_GETCHECK} 0 0 $DeleteAppDataCheckboxState
 FunctionEnd
-!define MUI_PAGE_CUSTOMFUNCTION_PRE un.SkipIfPassive
-!insertmacro MUI_UNPAGE_CONFIRM
 
-; 2. Uninstalling Page
+!define MUI_PAGE_HEADER_TEXT "Removing ${PRODUCTNAME}"
+!define MUI_PAGE_HEADER_SUBTEXT "Cleaning up application files and shortcuts"
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.InstFilesShow
 !insertmacro MUI_UNPAGE_INSTFILES
 
-;Languages
-; PageReinstall reads the misspelled `choowHowToInstall` as a fallback, and makensis warns
-; about a language string that is read but never set, so default it to an empty string for
-; every language. This runs before the language files are included, so a custom language
-; file that only defines the old spelling overrides the default and the fallback shows its
-; text. `0` as the language id means the language inserted right above.
-; TODO: remove the `choowHowToInstall` fallback in a future major version
+Function un.InstFilesShow
+  !insertmacro __CADENCE_STYLE_CHROME
+  !insertmacro __CADENCE_STYLE_HEADER_TEXT
+
+  FindWindow $1 "#32770" "" $HWNDPARENT
+  ${If} $1 <> 0
+    SetCtlColors $1 "0F172A" "FFFFFF"
+    CreateFont $FontBody "Segoe UI" 9 400
+    GetDlgItem $0 $1 1006
+    SendMessage $0 ${WM_SETFONT} $FontBody 1
+    SetCtlColors $0 "334155" "FFFFFF"
+    GetDlgItem $0 $1 1027
+    ShowWindow $0 ${SW_HIDE}
+    GetDlgItem $0 $1 1016
+    ShowWindow $0 ${SW_HIDE}
+  ${EndIf}
+FunctionEnd
+
+; Languages
 {{#each languages}}
 !insertmacro MUI_LANGUAGE "{{this}}"
 LangString choowHowToInstall 0 ""
@@ -329,6 +669,18 @@ Function .onInit
     StrCpy $UpdateMode 1
   ${EndIf}
 
+  ; Default Desktop shortcut checkbox state
+  ${If} $NoShortcutMode = 1
+  ${OrIf} $UpdateMode = 1
+    StrCpy $CreateDesktopShortcutState 0
+  ${Else}
+    StrCpy $CreateDesktopShortcutState 1
+  ${EndIf}
+
+  !if "${STARTMENUFOLDER}" != ""
+    StrCpy $AppStartMenuFolder "${STARTMENUFOLDER}"
+  !endif
+
   !if "${DISPLAYLANGUAGESELECTOR}" == "true"
     !insertmacro MUI_LANGDLL_DISPLAY
   !endif
@@ -336,7 +688,6 @@ Function .onInit
   !insertmacro SetContext
 
   ${If} $INSTDIR == "${PLACEHOLDER_INSTALL_DIR}"
-    ; Set default install location
     !if "${INSTALLMODE}" == "perMachine"
       ${If} ${RunningX64}
         !if "${ARCH}" == "x64"
@@ -356,7 +707,7 @@ Function .onInit
     Call RestorePreviousInstallLocation
   ${EndIf}
 
-  ; Detect whether a previous Cadence installation already exists so the wizard upgrades in one go
+  ; Detect whether a previous Cadence installation already exists so upgrades run seamlessly
   StrCpy $SeamlessUpgrade 0
   StrCpy $WixMode 0
   Call FindWixInstall
@@ -379,13 +730,11 @@ Function .onInit
     !insertmacro MULTIUSER_INIT
   !endif
 
-  ; Abort downgrades if they are disabled, in the modes that skip the reinstall page choice:
-  ; silent, passive and update
+  ; Abort downgrades if they are disabled, in silent, passive, or update modes
   !if "${ALLOWDOWNGRADES}" == "false"
   ${If} ${Silent}
   ${OrIf} $PassiveMode = 1
   ${OrIf} $UpdateMode = 1
-    ; Compare with the same installation the reinstall page would: a WiX one first
     Call FindWixInstall
     ${If} $R6 != ""
       ReadRegStr $R0 HKLM "$R6" "DisplayVersion"
@@ -394,13 +743,12 @@ Function .onInit
     ${EndIf}
     nsis_tauri_utils::SemverCompare "${VERSION}" $R0
     Pop $R0
-    ; If downgrading
     ${If} $R0 = -1
       ${If} ${Silent}
         System::Call 'kernel32::AttachConsole(i -1)i.r0'
         ${If} $0 <> 0
           System::Call 'kernel32::GetStdHandle(i -11)i.r0'
-          System::call 'kernel32::SetConsoleTextAttribute(i r0, i 0x0004)' ; set red color
+          System::call 'kernel32::SetConsoleTextAttribute(i r0, i 0x0004)'
           FileWrite $0 "$(silentDowngrades)"
         ${EndIf}
       ${Else}
@@ -413,7 +761,6 @@ Function .onInit
 FunctionEnd
 
 Section WebView2
-  ; Check if Webview2 is already installed and skip this section
   ${If} ${RunningX64}
     ReadRegStr $4 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\${WEBVIEW2APPGUID}" "pv"
   ${Else}
@@ -424,9 +771,6 @@ Section WebView2
   ${EndIf}
 
   ${If} $4 == ""
-    ; Webview2 installation
-    ;
-    ; Skip if updating
     ${If} $UpdateMode <> 1
       !if "${INSTALLWEBVIEW2MODE}" == "downloadBootstrapper"
         Delete "$TEMP\MicrosoftEdgeWebview2Setup.exe"
@@ -463,7 +807,6 @@ Section WebView2
 
       install_webview2:
         DetailPrint "$(installingWebview2)"
-        ; $6 holds the path to the webview2 installer
         ExecWait "$6 ${WEBVIEW2INSTALLERARGS} /install" $1
         ${If} $1 = 0
           DetailPrint "$(webview2InstallSuccess)"
@@ -488,8 +831,6 @@ Section WebView2
             ReadRegStr $R1 HKCU "SOFTWARE\Microsoft\EdgeUpdate" "path"
           ${EndIf}
           ${If} $R1 != ""
-            ; Chromium updater docs: https://source.chromium.org/chromium/chromium/src/+/main:docs/updater/user_manual.md
-            ; Modified from "HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft EdgeWebView\ModifyPath"
             ExecWait `"$R1" /install appguid=${WEBVIEW2APPGUID}&needsadmin=true` $1
             ${If} $1 = 0
               DetailPrint "$(webview2InstallSuccess)"
@@ -551,8 +892,6 @@ Section Install
   WriteRegStr SHCTX "${MANUPRODUCTKEY}" "" $INSTDIR
 
   !if "${INSTALLMODE}" == "both"
-    ; Save install mode to be selected by default for the next installation such as updating
-    ; or when uninstalling
     WriteRegStr SHCTX "${UNINSTKEY}" $MultiUser.InstallMode 1
   !endif
 
@@ -563,7 +902,6 @@ Section Install
     Delete "$INSTDIR\$OldMainBinaryName"
   ${EndIf}
 
-  ; Save current MAINBINARYNAME for future updates
   WriteRegStr SHCTX "${UNINSTKEY}" "MainBinaryName" "${MAINBINARYNAME}.exe"
 
   ; Registry information for add/remove programs
@@ -592,9 +930,9 @@ Section Install
     Call CreateOrUpdateStartMenuShortcut
   !insertmacro MUI_STARTMENU_WRITE_END
 
-  ; Create desktop shortcut for silent and passive installers
-  ; because finish page will be skipped
-  ${If} $PassiveMode = 1
+  ; Create desktop shortcut if checked on setup card, or in passive/silent modes
+  ${If} $CreateDesktopShortcutState = 1
+  ${OrIf} $PassiveMode = 1
   ${OrIf} ${Silent}
     Call CreateOrUpdateDesktopShortcut
   ${EndIf}
@@ -603,15 +941,11 @@ Section Install
     !insertmacro NSIS_HOOK_POSTINSTALL
   !endif
 
-  ; Auto close this page for passive mode
-  ${If} $PassiveMode = 1
-    SetAutoClose true
-  ${EndIf}
+  ; Auto-advance smoothly from installation progress straight into the Finish screen
+  SetAutoClose true
 SectionEnd
 
 Function .onInstSuccess
-  ; Check for `/R` flag only in silent and passive installers because
-  ; GUI installer has a toggle for the user to (re)start the app
   ${If} $PassiveMode = 1
   ${OrIf} ${Silent}
     ${GetOptions} $CMDLINE "/R" $R0
@@ -643,35 +977,28 @@ Function un.onInit
 FunctionEnd
 
 Section Uninstall
-
   !ifmacrodef NSIS_HOOK_PREUNINSTALL
     !insertmacro NSIS_HOOK_PREUNINSTALL
   !endif
 
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
 
-  ; Delete the app directory and its content from disk
-  ; Copy main executable
   Delete "$INSTDIR\${MAINBINARYNAME}.exe"
 
-  ; Delete resources
   {{#each resources}}
     Delete "$INSTDIR\\{{this.[1]}}"
   {{/each}}
 
-  ; Delete external binaries
   {{#each binaries}}
     Delete "$INSTDIR\\{{this}}"
   {{/each}}
 
-  ; Delete app associations
   {{#each file_associations as |association| ~}}
     {{#each association.ext as |ext| ~}}
       !insertmacro APP_UNASSOCIATE "{{ext}}" "{{or association.name ext}}"
     {{/each}}
   {{/each}}
 
-  ; Delete deep links
   {{#each deep_link_protocols as |protocol| ~}}
     ReadRegStr $R7 SHCTX "Software\Classes\\{{protocol}}\shell\open\command" ""
     ${If} $R7 == "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%1$\""
@@ -679,8 +1006,6 @@ Section Uninstall
     ${EndIf}
   {{/each}}
 
-
-  ; Delete uninstaller
   Delete "$INSTDIR\uninstall.exe"
 
   {{#each resources_ancestors}}
@@ -688,11 +1013,9 @@ Section Uninstall
   {{/each}}
   RMDir "$INSTDIR"
 
-  ; Remove shortcuts if not updating
   ${If} $UpdateMode <> 1
     !insertmacro DeleteAppUserModelId
 
-    ; Remove start menu shortcut
     !insertmacro MUI_STARTMENU_GETFOLDER Application $AppStartMenuFolder
     !insertmacro IsShortcutTarget "$SMPROGRAMS\$AppStartMenuFolder\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
     Pop $0
@@ -708,7 +1031,6 @@ Section Uninstall
       Delete "$SMPROGRAMS\${PRODUCTNAME}.lnk"
     ${EndIf}
 
-    ; Remove desktop shortcuts
     !insertmacro IsShortcutTarget "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
     Pop $0
     ${If} $0 = 1
@@ -717,7 +1039,6 @@ Section Uninstall
     ${EndIf}
   ${EndIf}
 
-  ; Remove registry information for add/remove programs
   !if "${INSTALLMODE}" == "both"
     DeleteRegKey SHCTX "${UNINSTKEY}"
   !else if "${INSTALLMODE}" == "perMachine"
@@ -726,23 +1047,15 @@ Section Uninstall
     DeleteRegKey HKCU "${UNINSTKEY}"
   !endif
 
-  ; Removes the Autostart entry for ${PRODUCTNAME} from the HKCU Run key if it exists.
-  ; This ensures the program does not launch automatically after uninstallation if it exists.
-  ; If it doesn't exist, it does nothing.
-  ; We do this when not updating (to preserve the registry value on updates)
   ${If} $UpdateMode <> 1
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
   ${EndIf}
 
-  ; Delete app data if the checkbox is selected
-  ; and if not updating
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1
-    ; Clear the install location $INSTDIR from registry
     DeleteRegKey SHCTX "${MANUPRODUCTKEY}"
     DeleteRegKey /ifempty SHCTX "${MANUKEY}"
 
-    ; Clear the install language from registry
     DeleteRegValue HKCU "${MANUPRODUCTKEY}" "Installer Language"
     DeleteRegKey /ifempty HKCU "${MANUPRODUCTKEY}"
     DeleteRegKey /ifempty HKCU "${MANUKEY}"
@@ -756,7 +1069,6 @@ Section Uninstall
     !insertmacro NSIS_HOOK_POSTUNINSTALL
   !endif
 
-  ; Auto close if passive mode or updating
   ${If} $PassiveMode = 1
   ${OrIf} $UpdateMode = 1
     SetAutoClose true
@@ -776,19 +1088,12 @@ FunctionEnd
 Function SkipIfPassive
   ${IfThen} $PassiveMode = 1  ${|} Abort ${|}
 FunctionEnd
-Function SkipDirectoryIfSeamlessUpgrade
-  ${If} $PassiveMode = 1
-  ${OrIf} $SeamlessUpgrade = 1
-    Abort
-  ${EndIf}
-FunctionEnd
+
 Function un.SkipIfPassive
   ${IfThen} $PassiveMode = 1  ${|} Abort ${|}
 FunctionEnd
 
 Function CreateOrUpdateStartMenuShortcut
-  ; We used to use product name as MAINBINARYNAME
-  ; migrate old shortcuts to target the new MAINBINARYNAME
   StrCpy $R0 0
 
   !insertmacro IsShortcutTarget "$SMPROGRAMS\$AppStartMenuFolder\${PRODUCTNAME}.lnk" "$INSTDIR\$OldMainBinaryName"
@@ -809,8 +1114,6 @@ Function CreateOrUpdateStartMenuShortcut
     Return
   ${EndIf}
 
-  ; Skip creating shortcut if in update mode or no shortcut mode
-  ; but always create if migrating from wix
   ${If} $WixMode = 0
     ${If} $UpdateMode = 1
     ${OrIf} $NoShortcutMode = 1
@@ -829,8 +1132,6 @@ Function CreateOrUpdateStartMenuShortcut
 FunctionEnd
 
 Function CreateOrUpdateDesktopShortcut
-  ; We used to use product name as MAINBINARYNAME
-  ; migrate old shortcuts to target the new MAINBINARYNAME
   !insertmacro IsShortcutTarget "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\$OldMainBinaryName"
   Pop $0
   ${If} $0 = 1
@@ -838,8 +1139,6 @@ Function CreateOrUpdateDesktopShortcut
     Return
   ${EndIf}
 
-  ; Skip creating shortcut if in update mode or no shortcut mode
-  ; but always create if migrating from wix
   ${If} $WixMode = 0
     ${If} $UpdateMode = 1
     ${OrIf} $NoShortcutMode = 1
