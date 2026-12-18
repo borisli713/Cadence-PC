@@ -47,6 +47,7 @@ import { isTauriDesktop, openExternalUrl, tryInvoke } from './bridge';
 import { computeScheduledHoursByUid, formatHours } from './utils';
 import { useI18n } from './i18nStore';
 import { useTheme } from './themeStore';
+import { SeasonalAuthAccent, SeasonalBrandIcon, SeasonalLights } from './seasonal';
 
 const TONE_CLS = {
   info: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/70',
@@ -490,13 +491,14 @@ export function LoadingScreen({ stage, appVersion, userEmail }) {
   ];
 
   return (
-    <div className="min-h-dvh w-full cadence-launch-surface flex flex-col items-center px-4 py-6 sm:px-6 sm:py-10 overflow-y-auto cadence-scroll" role="status" aria-live="polite" aria-label={heading}>
-      <div className="w-full max-w-md space-y-6 my-auto">
+    <div className="min-h-dvh w-full cadence-launch-surface flex flex-col items-center overflow-y-auto cadence-scroll" role="status" aria-live="polite" aria-label={heading}>
+      <SeasonalLights className="shrink-0" />
+      <div className="w-full max-w-md space-y-6 my-auto px-4 py-6 sm:px-6 sm:py-10">
         <div className="flex items-center gap-3.5">
           {iconError ? (
             <div className="w-11 h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0"><Calendar className="w-5 h-5" /></div>
           ) : (
-            <img src="/cadence-icon.png" alt={t('app_name')} onError={() => setIconError(true)} className="w-11 h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs object-cover shrink-0" />
+            <SeasonalBrandIcon src="/cadence-icon.png" alt={t('app_name')} onError={() => setIconError(true)} className="w-11 h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs object-cover shrink-0" />
           )}
           <div className="min-w-0">
             <div className="text-xl font-bold text-slate-900 dark:text-slate-100 leading-tight tracking-tight">{t('app_name')}</div>
@@ -637,11 +639,12 @@ export function AuthScreen({ pendingUser, onVerifiedSuccess }) {
   };
 
   return (
-    <div className="min-h-dvh cadence-launch-surface flex flex-col items-center px-4 py-6 sm:p-6 overflow-y-auto cadence-scroll">
-      <div className="cadence-page-enter w-full max-w-md space-y-5 my-auto">
+    <div className="min-h-dvh cadence-launch-surface flex flex-col items-center overflow-y-auto cadence-scroll">
+      <SeasonalLights className="shrink-0" />
+      <div className="cadence-page-enter w-full max-w-md space-y-5 my-auto px-4 py-6 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <img src="/cadence-icon.png" alt={t('app_name')} className="w-11 h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 object-cover shrink-0" />
+            <SeasonalBrandIcon src="/cadence-icon.png" alt={t('app_name')} className="w-11 h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 object-cover shrink-0" />
             <div className="min-w-0">
               <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">{t('app_name')}</h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{t('tagline')}</p>
@@ -730,6 +733,7 @@ export function AuthScreen({ pendingUser, onVerifiedSuccess }) {
           </div>
         )}
         <div className="space-y-2.5 pt-1">
+          <SeasonalAuthAccent />
           <div className="flex flex-wrap items-center justify-center gap-2">
             <SupportLink />
             <GitHubLink />

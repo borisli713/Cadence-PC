@@ -29,6 +29,7 @@ import { formatIsoDate } from './utils';
 import { useCadenceWorkspace } from './useWorkspace';
 import { useI18n } from './i18nStore';
 import { AuthScreen, GitHubLink, LoadingScreen, StatusChip, SupportLink, ThemeSelector } from './ui';
+import { SeasonalBrandIcon, SeasonalLights, SeasonalSidebarNote } from './seasonal';
 import {
   AddShiftDialog,
   AppUpdateDialog,
@@ -144,7 +145,7 @@ export function App() {
     <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 select-none">
       <div className={`${compact ? 'px-2.5 py-3.5 justify-center' : 'px-4 py-3.5 justify-between'} border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 shrink-0`}>
         <div className={`flex items-center ${compact ? '' : 'gap-2.5 min-w-0'}`}>
-          <img src="/cadence-icon.png" alt={t('app_name')} className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 object-cover shrink-0" />
+          <SeasonalBrandIcon src="/cadence-icon.png" alt={t('app_name')} className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 object-cover shrink-0" />
           {!compact && <div className="min-w-0"><div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{t('app_name')}</div><div className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">v{appVersion} · {t('win_windows')}</div></div>}
         </div>
         {inDrawer ? (
@@ -192,6 +193,8 @@ export function App() {
           </div>
         )}
 
+        <SeasonalSidebarNote compact={compact} />
+
         <ThemeSelector variant={compact ? 'icon' : 'compact'} className="w-full" />
 
         <div className={compact ? 'space-y-1.5' : 'grid grid-cols-2 gap-2'}>
@@ -232,6 +235,8 @@ export function App() {
             <button type="button" onClick={() => setSettingsOpen(true)} className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0" aria-label={t('win_settings')}><Settings className="w-4 h-4" /></button>
           </div>
         </header>
+
+        <SeasonalLights className="shrink-0" />
 
         <main className="flex-1 min-w-0 @container w-full max-w-[1600px] mx-auto px-3.5 sm:px-5 lg:px-7 py-4 sm:py-6 space-y-5">
           {data.streamError && <div className="cadence-page-enter p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/80 text-xs text-rose-800 dark:text-rose-200 flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /><span>{data.streamError}</span></div>}

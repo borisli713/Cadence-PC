@@ -58,6 +58,7 @@ import {
   SubmissionStatusChip,
   SurfaceCard,
 } from './ui';
+import { SeasonalGreetingBanner } from './seasonal';
 
 export function OverviewScreen({ data, onNavigate, onQuickLogReport, onQuickRequestChange }) {
   const { t } = useI18n();
@@ -95,6 +96,8 @@ export function OverviewScreen({ data, onNavigate, onQuickLogReport, onQuickRequ
           <p className="text-xs @xl:text-sm text-slate-500 dark:text-slate-400 mt-1">{profile.department} · {isManager ? t('manager_workspace') : t('staff_member')} · {t('win_target_week_format', profile.weeklyHoursTarget)}</p>
         </div>
       </div>
+
+      <SeasonalGreetingBanner />
 
       <SurfaceCard className="space-y-3">
         <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t('win_quick_actions')}</div>

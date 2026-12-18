@@ -246,13 +246,25 @@ jobs:
                   text=True,
               ).strip()
 
-          commits = [
-              line.strip()
-              for line in raw.splitlines()
-              if line.strip() and not line.strip().lower().startswith(("merge ", "chore(release)"))
-          ]
+          surprise_pattern = re.compile(
+              r"\b(christmas|xmas|santa|snow(?:fall|flake|flakes)?|holiday(?:s)?|festive|reindeer|holly|ornament(?:s)?|garland|mistletoe|jingle|tinsel|wreath|candy\s*cane|seasonal|dec\s*25|26/12/2026)\b",
+              re.IGNORECASE,
+          )
+          commits = []
+          seen_notes = set()
+          for line in raw.splitlines():
+              cleaned = line.strip()
+              if not cleaned or cleaned.lower().startswith(("merge ", "chore(release)")):
+                  continue
+              if surprise_pattern.search(cleaned):
+                  cleaned = "Implemented some surprises."
+              key = cleaned.lower()
+              if key in seen_notes:
+                  continue
+              seen_notes.add(key)
+              commits.append(cleaned)
           if not commits:
-              commits = ["Windows Rust + Tauri desktop build and maintenance updates."]
+              commits = ["Implemented some surprises."]
 
           lines = [
               f"## Cadence Windows Desktop v{version}",
