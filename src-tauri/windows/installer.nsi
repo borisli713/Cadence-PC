@@ -327,9 +327,9 @@ ShowUninstDetails nevershow
 !macro __CADENCE_WND_STATIC PARENT X Y W H TXT FG BG FONT ZPOS
   System::Call 'user32::CreateWindowExW(i 0, w "STATIC", w "${TXT}", i ${WS_CHILD}|${WS_VISIBLE}|${WS_CLIPSIBLINGS}|${SS_NOPREFIX}, i ${X}, i ${Y}, i ${W}, i ${H}, p ${PARENT}, p 0, p 0, p 0) p .r9'
   ${If} $9 <> 0
-    ${If} "${FONT}" != ""
+    !if "${FONT}" != ""
       SendMessage $9 ${WM_SETFONT} ${FONT} 1
-    ${EndIf}
+    !endif
     SetCtlColors $9 "${FG}" "${BG}"
     System::Call 'user32::SetWindowPos(p r9, p ${ZPOS}, i 0, i 0, i 0, i 0, i 0x0013)'
   ${EndIf}
@@ -479,8 +479,8 @@ ShowUninstDetails nevershow
 
 ; Creates a crisp #F8FAFC card tile with cobalt/emerald accent strip in nsDialogs
 !macro __CADENCE_NSD_FEATURE_CARD Y_POS ACCENT_HEX TITLE_TXT DESC_TXT
-  IntOp $2 ${Y_POS} + 5
-  IntOp $3 ${Y_POS} + 16
+  !define /math __CARD_T ${Y_POS} + 5
+  !define /math __CARD_D ${Y_POS} + 16
 
   ${NSD_CreateLabel} 124u ${Y_POS}u 190u 28u ""
   Pop $R5
@@ -491,19 +491,21 @@ ShowUninstDetails nevershow
   SetCtlColors $0 "" "${ACCENT_HEX}"
   !insertmacro __CADENCE_BRING_TO_FRONT $0
 
-  ${NSD_CreateLabel} 133u $2u 176u 10u "${TITLE_TXT}"
+  ${NSD_CreateLabel} 133u ${__CARD_T}u 176u 10u "${TITLE_TXT}"
   Pop $0
   SendMessage $0 ${WM_SETFONT} $FontSection 1
   SetCtlColors $0 "0F172A" "F8FAFC"
   !insertmacro __CADENCE_BRING_TO_FRONT $0
 
-  ${NSD_CreateLabel} 133u $3u 176u 10u "${DESC_TXT}"
+  ${NSD_CreateLabel} 133u ${__CARD_D}u 176u 10u "${DESC_TXT}"
   Pop $0
   SendMessage $0 ${WM_SETFONT} $FontMuted 1
   SetCtlColors $0 "64748B" "F8FAFC"
   !insertmacro __CADENCE_BRING_TO_FRONT $0
 
   !insertmacro __CADENCE_SEND_TO_BACK $R5
+  !undef __CARD_T
+  !undef __CARD_D
 !macroend
 
 ; ============================================================================
@@ -1128,11 +1130,11 @@ Function un.ConfirmShow
     ; Reposition or create Delete AppData checkbox cleanly on the white right canvas
     !insertmacro __CADENCE_DLU_TO_PX $1 124 134 188 16
     ${If} $(^RTL) = 1
-      StrCpy $3 "${__NSD_CheckBox_EXSTYLE} | ${WS_EX_LAYOUTRTL}"
+      IntOp $3 ${__NSD_CheckBox_EXSTYLE} | ${WS_EX_LAYOUTRTL}
     ${Else}
       StrCpy $3 "${__NSD_CheckBox_EXSTYLE}"
     ${EndIf}
-    System::Call 'user32::CreateWindowEx(i r3, w "${__NSD_CheckBox_CLASS}", w "$(deleteAppData)", i ${__NSD_CheckBox_STYLE}, i $R1, i $R2, i $R3, i $R4, p r1, i0, i0, i0) i .s'
+    System::Call 'user32::CreateWindowExW(i r3, w "${__NSD_CheckBox_CLASS}", w "$(deleteAppData)", i ${__NSD_CheckBox_STYLE}, i $R1, i $R2, i $R3, i $R4, p r1, p 0, p 0, p 0) p .s'
     Pop $DeleteAppDataCheckbox
     SendMessage $DeleteAppDataCheckbox ${WM_SETFONT} $FontBody 1
     SetCtlColors $DeleteAppDataCheckbox "0F172A" "FFFFFF"
