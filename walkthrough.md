@@ -31,13 +31,19 @@ This security update hardens Cadence across Firestore access rules, local OAuth 
    - Applied minimum TLS 1.2 and disabled redirect following to OAuth authorization code exchanges in `auth_oauth.rs`.
    - Verified `src/repo.js` (`newId`) uses Web Crypto CSPRNG (`crypto.randomUUID()` with `crypto.getRandomValues()` fallback) and upgraded `generate_firestore_id` in `firebase_client.rs` to generate 64-bit OS-backed cryptographic IDs via `getrandom::getrandom`.
 
-## Verification
+6. **JavaScript & Build Tool Dependency Hardening (`package.json`, `package-lock.json`, `bun.lock`)**
+   - Upgraded `firebase` from `^11.4.0` (`11.10.0`) to `^13.5.1`, bringing `@firebase/firestore` to `4.21.0` and `@firebase/database` to `1.1.8` while keeping all modular `firebase/app`, `firebase/auth`, and `firebase/firestore` imports intact.
+   - Added targeted package overrides in `package.json` and regenerated `package-lock.json` and `bun.lock` so transitive dependencies resolve exclusively to patched releases: `@grpc/grpc-js@1.14.7`, `websocket-driver@0.8.3`, `cross-spawn@7.1.2`, and `minimatch@11.0.18` (under `@typescript-eslint/typescript-estree`).
+
+## PoC Verification
 
 ### Automated Checks Executed
+- **`npm audit`**: Passed with **`0 vulnerabilities`** across all 528 audited packages (`@grpc/grpc-js@1.14.7`, `websocket-driver@0.8.3`, `cross-spawn@7.1.2`, `minimatch@11.0.18` verified via `npm ls --all`).
+- **`bun audit`**: Passed with **`0 vulnerabilities`** across all 492 checked packages.
+- **`npm ci --dry-run`**: Exited `0`, confirming `package.json` and `package-lock.json` resolve cleanly for CI workflows.
 - **`npm run lint` (`eslint .` + `@firebase/eslint-plugin-security-rules`)**: Passed with `0` errors and `0` warnings.
 - **`npm run build` (`vite build`)**: Passed with `0` errors (`dist/` built cleanly).
 - **`DeployRules` RPC**: `firestore.rules` validated cleanly and deployed to project `silken-eye-377716` (database `ai-studio-2204fa2b-edd1-4012-9dfd-e10210864d68`).
-- **`npm audit`**: Reported 7 transitive advisories (5 high inside `@firebase/firestore` via `@grpc/grpc-js` / `websocket-driver`, plus dev/transitive tool packages; overriding via `--force` would downgrade major dependency versions).
 - **`cargo test --manifest-path src-tauri/Cargo.toml`**: Not executed in this Linux container because `cargo`/`rustc` is not installed in the sandbox; run on the Windows/Rust build runner to execute Rust unit tests (including `enforces_https_only_endpoints_without_query_credentials`, `normalizes_and_resolves_theme_preferences`, and `all_department_visual_profiles_meet_wcag_aa_contrast`).
 
 ### Behavioral Safeguard Checks
@@ -46,4 +52,5 @@ This security update hardens Cadence across Firestore access rules, local OAuth 
 - **Encrypted Auth Requests & Cryptographic Entropy**: Auth, federated sign-in, token refresh, and account lookup requests validate strict HTTPS endpoints without query keys and transmit over TLS 1.2+ with redirects disabled; client and Rust document ID generation rely exclusively on platform cryptographic RNGs.
 - **CSV Formula Payloads**: Cells beginning with `=CMD(...)`, `+SUM(...)`, `-1+1`, `@SUM(...)`, or `\t=HYPERLINK(...)` are prefixed with `'` and RFC-4180 quoted across both Rust desktop exports (`reports.rs`, `payroll_rules.rs`) and browser fallback exports (`screensA.jsx`, `screensB.jsx`).
 - **Concurrent Approval / Verification Races**: Competing `Claim` approvals or simultaneous report verifications fail fast when live `status != Pending` or when `report.status == next_status`, and Firestore rejects stale commits via `currentDocument.updateTime` preconditions (Rust) or transaction retry/abort (`runTransaction` on Web).
+- **Transitive Dependency Resolution Trace**: Inspected dependency lockfiles via `npm ls --all` and `npm audit`; `cross-spawn` resolves strictly to `7.1.2`, `websocket-driver` to `0.8.3`, `@grpc/grpc-js` to `1.14.7`, and `minimatch` (under `@typescript-eslint/typescript-estree`) to `11.0.18`, eliminating all 11 reported package advisories without breaking lint or Vite production builds.
 
