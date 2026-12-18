@@ -13,9 +13,11 @@ import {
   LogOut,
   MailCheck,
   Monitor,
+  Moon,
   RefreshCw,
   ShieldCheck,
   Smartphone,
+  Sun,
   X,
 } from 'lucide-react';
 import {
@@ -44,14 +46,15 @@ import {
 import { isTauriDesktop, openExternalUrl, tryInvoke } from './bridge';
 import { computeScheduledHoursByUid, formatHours } from './utils';
 import { useI18n } from './i18nStore';
+import { useTheme } from './themeStore';
 
 const TONE_CLS = {
-  info: 'bg-blue-50 text-blue-700 border-blue-200',
-  success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  warning: 'bg-amber-50 text-amber-800 border-amber-200',
-  danger: 'bg-rose-50 text-rose-700 border-rose-200',
-  violet: 'bg-violet-50 text-violet-700 border-violet-200',
-  neutral: 'bg-slate-100 text-slate-700 border-slate-200',
+  info: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/70',
+  success: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70',
+  warning: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70',
+  danger: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/70',
+  violet: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800/70',
+  neutral: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
 };
 
 const SHIFT_TONE = {
@@ -99,6 +102,94 @@ function ExternalLinkControl({ url, title, ariaLabel, className = '', children }
   );
 }
 
+export function ThemeSelector({ variant = 'segmented', className = '' }) {
+  const { themePreference, setThemePreference } = useTheme();
+  const { t } = useI18n();
+  const options = [
+    { id: 'system', label: t('theme_system'), icon: Monitor },
+    { id: 'light', label: t('theme_light'), icon: Sun },
+    { id: 'dark', label: t('theme_dark'), icon: Moon },
+  ];
+
+  if (variant === 'icon') {
+    const order = ['system', 'light', 'dark'];
+    const nextId = order[(order.indexOf(themePreference) + 1) % order.length];
+    const current = options.find((o) => o.id === themePreference) ?? options[0];
+    const Icon = current.icon;
+    const tip = `${t('theme_label')}: ${current.label}`;
+    return (
+      <button
+        type="button"
+        onClick={() => void setThemePreference(nextId)}
+        title={tip}
+        aria-label={tip}
+        className={`inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0 ${className}`}
+      >
+        <Icon className="w-4 h-4" />
+      </button>
+    );
+  }
+
+  if (variant === 'compact') {
+    return (
+      <div
+        role="group"
+        aria-label={t('theme_label')}
+        className={`inline-grid grid-cols-3 items-center p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 ${className}`}
+      >
+        {options.map(({ id, label, icon: Icon }) => {
+          const active = themePreference === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => void setThemePreference(id)}
+              title={`${t('theme_label')}: ${label}`}
+              aria-label={`${t('theme_label')}: ${label}`}
+              aria-pressed={active}
+              className={`inline-flex items-center justify-center px-2 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                active
+                  ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-2xs'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="group"
+      aria-label={t('theme_label')}
+      className={`grid grid-cols-3 gap-1.5 p-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 ${className}`}
+    >
+      {options.map(({ id, label, icon: Icon }) => {
+        const active = themePreference === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            onClick={() => void setThemePreference(id)}
+            aria-pressed={active}
+            className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer min-w-0 ${
+              active
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 shadow-2xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-transparent'
+            }`}
+          >
+            <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-blue-600 dark:text-blue-400' : ''}`} />
+            <span className="truncate">{label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function SupportLink({ className = '', compact = false, iconOnly = false }) {
   const { t } = useI18n();
   if (iconOnly) {
@@ -107,7 +198,7 @@ export function SupportLink({ className = '', compact = false, iconOnly = false 
         url={CADENCE_SUPPORT_URL}
         title={t('win_support')}
         ariaLabel={t('win_support')}
-        className={`inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 text-blue-600 hover:bg-blue-50 cursor-pointer shrink-0 ${className}`}
+        className={`inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 cursor-pointer shrink-0 ${className}`}
       >
         <LifeBuoy className="w-4 h-4" />
       </ExternalLinkControl>
@@ -118,11 +209,11 @@ export function SupportLink({ className = '', compact = false, iconOnly = false 
       url={CADENCE_SUPPORT_URL}
       title={compact ? t('win_support') : undefined}
       ariaLabel={t('win_support')}
-      className={`group c-btn border border-slate-200 bg-white hover:bg-blue-50/70 hover:border-blue-200 hover:text-blue-700 text-slate-700 ${compact ? 'px-2 py-2' : 'px-3 py-1.5'} ${className}`}
+      className={`group c-btn border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-blue-50/70 dark:hover:bg-blue-950/50 hover:border-blue-200 dark:hover:border-blue-800 hover:text-blue-700 dark:hover:text-blue-300 text-slate-700 dark:text-slate-200 ${compact ? 'px-2 py-2' : 'px-3 py-1.5'} ${className}`}
     >
-      <LifeBuoy className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+      <LifeBuoy className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
       {!compact && <span className="truncate">{t('win_support')}</span>}
-      {!compact && <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-150 shrink-0" />}
+      {!compact && <ExternalLink className="w-3 h-3 text-slate-400 dark:text-slate-500 group-hover:text-blue-600 dark:group-hover:text-blue-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-150 shrink-0" />}
     </ExternalLinkControl>
   );
 }
@@ -135,7 +226,7 @@ export function GitHubLink({ className = '', compact = false, iconOnly = false }
         url={CADENCE_GITHUB_URL}
         title={t('platform_github_cd')}
         ariaLabel={t('platform_github_cd')}
-        className={`inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0 ${className}`}
+        className={`inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0 ${className}`}
       >
         <Github className="w-4 h-4" />
       </ExternalLinkControl>
@@ -146,11 +237,11 @@ export function GitHubLink({ className = '', compact = false, iconOnly = false }
       url={CADENCE_GITHUB_URL}
       title={compact ? t('platform_github_cd') : t('platform_github_title')}
       ariaLabel={t('platform_github_cd')}
-      className={`group c-btn border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900 text-slate-700 ${compact ? 'px-2 py-2' : 'px-3 py-1.5'} ${className}`}
+      className={`group c-btn border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-900 dark:hover:text-white text-slate-700 dark:text-slate-200 ${compact ? 'px-2 py-2' : 'px-3 py-1.5'} ${className}`}
     >
-      <Github className="w-3.5 h-3.5 text-slate-700 shrink-0" />
+      <Github className="w-3.5 h-3.5 text-slate-700 dark:text-slate-200 shrink-0" />
       {!compact && <span className="truncate">{t('install_source_github')}</span>}
-      {!compact && <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-slate-700 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-150 shrink-0" />}
+      {!compact && <ExternalLink className="w-3 h-3 text-slate-400 dark:text-slate-500 group-hover:text-slate-700 dark:group-hover:text-slate-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-150 shrink-0" />}
     </ExternalLinkControl>
   );
 }
@@ -200,9 +291,9 @@ export function PlatformLinks({ variant = 'cards', className = '' }) {
             key={id}
             url={url}
             ariaLabel={aria}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-900 transition-colors"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-colors"
           >
-            <Icon className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <Icon className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
             <span>{title}</span>
           </ExternalLinkControl>
         ))}
@@ -217,18 +308,18 @@ export function PlatformLinks({ variant = 'cards', className = '' }) {
           key={id}
           url={url}
           ariaLabel={aria}
-          className="group flex items-center justify-between gap-2.5 p-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50/90 hover:border-blue-300 hover:-translate-y-0.5 hover:shadow-xs active:scale-[0.99] transition-[background-color,border-color,transform,box-shadow] duration-150 ease-out min-w-0"
+          className="group flex items-center justify-between gap-2.5 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50/90 dark:hover:bg-slate-800/90 hover:border-blue-300 dark:hover:border-blue-700 hover:-translate-y-0.5 hover:shadow-xs active:scale-[0.99] transition-[background-color,border-color,transform,box-shadow] duration-150 ease-out min-w-0"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 rounded-md bg-slate-100 group-hover:bg-blue-50 border border-slate-200 group-hover:border-blue-200 text-slate-600 group-hover:text-blue-600 flex items-center justify-center shrink-0 transition-colors duration-150">
+            <span className="w-8 h-8 rounded-md bg-slate-100 dark:bg-slate-800 group-hover:bg-blue-50 dark:group-hover:bg-blue-950/60 border border-slate-200 dark:border-slate-700 group-hover:border-blue-200 dark:group-hover:border-blue-800 text-slate-600 dark:text-slate-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 flex items-center justify-center shrink-0 transition-colors duration-150">
               <Icon className="w-4 h-4" />
             </span>
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-slate-900 truncate">{title}</div>
-              <div className="text-[11px] font-mono-tabular text-slate-500 truncate">{subtitle}</div>
+              <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{title}</div>
+              <div className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400 truncate">{subtitle}</div>
             </div>
           </div>
-          <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-150 shrink-0" />
+          <ExternalLink className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 group-hover:text-blue-600 dark:group-hover:text-blue-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform duration-150 shrink-0" />
         </ExternalLinkControl>
       ))}
     </div>
@@ -278,7 +369,7 @@ export function SurfaceCard({ children, className = '', onClick }) {
         tabIndex={0}
         onClick={onClick}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
-        className={`c-card hover:border-slate-300 hover:shadow-sm hover:-translate-y-0.5 active:scale-[0.995] cursor-pointer ${className}`}
+        className={`c-card hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-sm hover:-translate-y-0.5 active:scale-[0.995] cursor-pointer ${className}`}
       >
         {children}
       </div>
@@ -287,26 +378,26 @@ export function SurfaceCard({ children, className = '', onClick }) {
   return <div className={`c-card ${className}`}>{children}</div>;
 }
 
-export function KpiTile({ label, value, subtext, accentClass = 'text-slate-900', icon }) {
+export function KpiTile({ label, value, subtext, accentClass = 'text-slate-900 dark:text-slate-100', icon }) {
   return (
-    <div className="bg-white border border-slate-200/90 rounded-xl p-3.5 sm:p-4 flex flex-col justify-between gap-2 min-w-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-xs transition-[border-color,box-shadow] duration-150">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 sm:p-4 flex flex-col justify-between gap-2 min-w-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-xs transition-[border-color,box-shadow] duration-150">
       <div className="flex items-center justify-between gap-2 min-w-0">
-        <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 truncate">{label}</span>
-        {icon && <span className="w-7 h-7 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-500 flex items-center justify-center shrink-0">{icon}</span>}
+        <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">{label}</span>
+        {icon && <span className="w-7 h-7 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">{icon}</span>}
       </div>
       <div className={`text-xl sm:text-2xl font-bold font-mono-tabular ${accentClass}`}>{value}</div>
-      {subtext && <div className="text-xs text-slate-500 truncate">{subtext}</div>}
+      {subtext && <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{subtext}</div>}
     </div>
   );
 }
 
 export function EmptyStatePanel({ icon, title, subtitle, action }) {
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-3">
-      <div className="w-11 h-11 rounded-lg bg-slate-100 border border-slate-200 text-slate-500 flex items-center justify-center">{icon}</div>
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-3">
+      <div className="w-11 h-11 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 flex items-center justify-center">{icon}</div>
       <div className="space-y-1 max-w-md">
-        <h3 className="text-sm font-bold text-slate-900">{title}</h3>
-        <p className="text-xs text-slate-500 leading-relaxed">{subtitle}</p>
+        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{title}</h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{subtitle}</p>
       </div>
       {action && <div className="pt-1">{action}</div>}
     </div>
@@ -324,19 +415,19 @@ export function ModalShell({ open, title, subtitle, onClose, maxWidthClass = 'ma
 
   if (!open) return null;
   return (
-    <div className="cadence-backdrop-in fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/45 backdrop-blur-[2px]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" className={`cadence-modal-enter w-full ${maxWidthClass} bg-white border border-slate-200/90 rounded-xl shadow-2xl flex flex-col max-h-[92dvh] overflow-hidden`}>
-        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 flex items-start justify-between gap-3 shrink-0">
+    <div className="cadence-backdrop-in fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-900/45 dark:bg-slate-950/75 backdrop-blur-[2px]" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-modal="true" className={`cadence-modal-enter w-full ${maxWidthClass} bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl shadow-2xl flex flex-col max-h-[92dvh] overflow-hidden`}>
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <h2 className="text-base font-bold text-slate-900 truncate">{title}</h2>
-            {subtitle && <p className="text-xs text-slate-500 mt-0.5 truncate">{subtitle}</p>}
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">{title}</h2>
+            {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{subtitle}</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label={t('close')} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0">
+          <button type="button" onClick={onClose} aria-label={t('close')} className="p-1.5 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0">
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-4 sm:p-5 overflow-y-auto cadence-scroll space-y-4 text-sm text-slate-700">{children}</div>
-        {footer && <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-end gap-2 shrink-0">{footer}</div>}
+        <div className="p-4 sm:p-5 overflow-y-auto cadence-scroll space-y-4 text-sm text-slate-700 dark:text-slate-200">{children}</div>
+        {footer && <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-wrap items-center justify-end gap-2 shrink-0">{footer}</div>}
       </div>
     </div>
   );
@@ -345,23 +436,23 @@ export function ModalShell({ open, title, subtitle, onClose, maxWidthClass = 'ma
 function ErrorFallbackView({ message, onRetry, onSignOut }) {
   const { t } = useI18n();
   return (
-    <div className="min-h-dvh bg-slate-50 flex flex-col items-center px-4 py-6 sm:p-6 overflow-y-auto cadence-scroll">
-      <div className="max-w-lg w-full bg-white border border-slate-200 rounded-xl p-5 sm:p-6 shadow-sm space-y-4 my-auto">
+    <div className="min-h-dvh bg-slate-50 dark:bg-slate-950 flex flex-col items-center px-4 py-6 sm:p-6 overflow-y-auto cadence-scroll">
+      <div className="max-w-lg w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 shadow-sm space-y-4 my-auto">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-lg bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/80 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
             <AlertTriangle className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-slate-900">{t('win_err_boundary_title')}</h2>
-            <p className="text-sm text-slate-600 mt-1 break-words">{message || t('win_err_boundary_fallback')}</p>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{t('win_err_boundary_title')}</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1 break-words">{message || t('win_err_boundary_fallback')}</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100">
+        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
           <button type="button" onClick={onRetry} className="c-btn c-btn-p text-sm">
             <RefreshCw className="w-4 h-4" /><span>{t('win_retry_workspace')}</span>
           </button>
           {onSignOut && (
-            <button type="button" onClick={onSignOut} className="c-btn px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm">
+            <button type="button" onClick={onSignOut} className="c-btn px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-sm">
               <LogOut className="w-4 h-4" /><span>{t('sign_out')}</span>
             </button>
           )}
@@ -403,36 +494,36 @@ export function LoadingScreen({ stage, appVersion, userEmail }) {
       <div className="w-full max-w-md space-y-6 my-auto">
         <div className="flex items-center gap-3.5">
           {iconError ? (
-            <div className="w-11 h-11 rounded-xl border border-slate-200 bg-white shadow-xs flex items-center justify-center text-blue-600 shrink-0"><Calendar className="w-5 h-5" /></div>
+            <div className="w-11 h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0"><Calendar className="w-5 h-5" /></div>
           ) : (
-            <img src="/cadence-icon.png" alt={t('app_name')} onError={() => setIconError(true)} className="w-11 h-11 rounded-xl border border-slate-200 bg-white shadow-xs object-cover shrink-0" />
+            <img src="/cadence-icon.png" alt={t('app_name')} onError={() => setIconError(true)} className="w-11 h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs object-cover shrink-0" />
           )}
           <div className="min-w-0">
-            <div className="text-xl font-bold text-slate-900 leading-tight tracking-tight">{t('app_name')}</div>
-            <div className="text-xs text-slate-500 truncate">{t('tagline')}</div>
+            <div className="text-xl font-bold text-slate-900 dark:text-slate-100 leading-tight tracking-tight">{t('app_name')}</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{t('tagline')}</div>
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-7 space-y-6">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-7 space-y-6">
           <div className="space-y-1.5">
-            <h1 className="text-lg font-bold text-slate-900 leading-snug">{heading}</h1>
-            <p className="text-xs text-slate-600 leading-relaxed">{description}</p>
-            {userEmail && <p className="text-xs font-medium text-slate-700 pt-1 truncate">{userEmail}</p>}
+            <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 leading-snug">{heading}</h1>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{description}</p>
+            {userEmail && <p className="text-xs font-medium text-slate-700 dark:text-slate-300 pt-1 truncate">{userEmail}</p>}
           </div>
-          <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden" aria-hidden="true">
+          <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" aria-hidden="true">
             <div className="h-full w-2/5 rounded-full bg-blue-600 cadence-progress-bar" />
           </div>
-          <div className="divide-y divide-slate-100 border-t border-slate-100">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
             {steps.map((step) => (
               <div key={step.label} className="py-3 first:pt-3.5 last:pb-0 flex items-center gap-3">
-                {step.state === 'done' && <span className="w-5 h-5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shrink-0"><Check className="w-3 h-3 stroke-[2.5]" /></span>}
-                {step.state === 'active' && <span className="w-5 h-5 rounded-full border-2 border-slate-200 border-t-blue-600 animate-spin shrink-0" aria-hidden="true" />}
-                {step.state === 'pending' && <span className="w-5 h-5 rounded-full border border-slate-200 bg-slate-50 shrink-0" aria-hidden="true" />}
-                <span className={`text-xs ${step.state === 'active' ? 'font-semibold text-slate-900' : step.state === 'done' ? 'font-medium text-slate-700' : 'font-normal text-slate-400'}`}>{step.label}</span>
+                {step.state === 'done' && <span className="w-5 h-5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0"><Check className="w-3 h-3 stroke-[2.5]" /></span>}
+                {step.state === 'active' && <span className="w-5 h-5 rounded-full border-2 border-slate-200 dark:border-slate-700 border-t-blue-600 dark:border-t-blue-400 animate-spin shrink-0" aria-hidden="true" />}
+                {step.state === 'pending' && <span className="w-5 h-5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 shrink-0" aria-hidden="true" />}
+                <span className={`text-xs ${step.state === 'active' ? 'font-semibold text-slate-900 dark:text-slate-100' : step.state === 'done' ? 'font-medium text-slate-700 dark:text-slate-300' : 'font-normal text-slate-400 dark:text-slate-500'}`}>{step.label}</span>
               </div>
             ))}
           </div>
         </div>
-        <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
+        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1">
           <span>{isTauriDesktop() ? t('win_desktop_windows') : t('win_workspace_label')}</span>
           <span className="font-mono-tabular">v{appVersion}</span>
         </div>
@@ -548,44 +639,47 @@ export function AuthScreen({ pendingUser, onVerifiedSuccess }) {
   return (
     <div className="min-h-dvh cadence-launch-surface flex flex-col items-center px-4 py-6 sm:p-6 overflow-y-auto cadence-scroll">
       <div className="cadence-page-enter w-full max-w-md space-y-5 my-auto">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <img src="/cadence-icon.png" alt={t('app_name')} className="w-11 h-11 rounded-xl border border-slate-200 bg-white object-cover shrink-0" />
+            <img src="/cadence-icon.png" alt={t('app_name')} className="w-11 h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 object-cover shrink-0" />
             <div className="min-w-0">
-              <h1 className="text-xl font-bold text-slate-900 leading-tight truncate">{t('app_name')}</h1>
-              <p className="text-xs text-slate-500 truncate">{t('tagline')}</p>
+              <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">{t('app_name')}</h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{t('tagline')}</p>
             </div>
           </div>
-          <div className="relative shrink-0">
-            <Globe className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select aria-label={t('language_label')} value={preference} onChange={(e) => void setLanguagePreference(e.target.value)} className="pl-7 pr-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 max-w-[155px]">
-              {languages.map((opt) => <option key={opt.code} value={opt.code}>{opt.code === 'system' ? t(opt.labelKey) : opt.nativeLabel}</option>)}
-            </select>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <ThemeSelector variant="compact" />
+            <div className="relative shrink-0">
+              <Globe className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select aria-label={t('language_label')} value={preference} onChange={(e) => void setLanguagePreference(e.target.value)} className="pl-7 pr-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 max-w-[140px]">
+                {languages.map((opt) => <option key={opt.code} value={opt.code}>{opt.code === 'system' ? t(opt.labelKey) : opt.nativeLabel}</option>)}
+              </select>
+            </div>
           </div>
         </div>
 
         {pendingUser && !pendingUser.emailVerified ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-xs space-y-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-lg bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center shrink-0"><MailCheck className="w-5 h-5" /></div>
+              <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0"><MailCheck className="w-5 h-5" /></div>
               <div className="min-w-0">
-                <h2 className="text-base font-bold text-slate-900">{t('verify_email_title')}</h2>
-                <p className="text-xs text-slate-600 mt-1 break-words leading-relaxed">{t('verify_email_sent_body', pendingUser.email ?? '')}</p>
+                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">{t('verify_email_title')}</h2>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 break-words leading-relaxed">{t('verify_email_sent_body', pendingUser.email ?? '')}</p>
               </div>
             </div>
             {errorMsg && <div className="c-err">{errorMsg}</div>}
             {infoMsg && <div className="c-ok">{infoMsg}</div>}
             <div className="space-y-2.5 pt-1">
               <button type="button" disabled={busy} onClick={handleCheckVerified} className="c-btn c-btn-p w-full py-2.5 text-sm"><CheckCircle2 className="w-4 h-4 shrink-0" /><span>{t('verify_email_check_button')}</span></button>
-              <button type="button" disabled={busy} onClick={handleResendVerification} className="c-btn w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm"><RefreshCw className="w-4 h-4 shrink-0" /><span>{t('verify_email_resend_button')}</span></button>
-              <button type="button" disabled={busy} onClick={() => signOutUser()} className="c-btn w-full py-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100"><LogOut className="w-3.5 h-3.5 shrink-0" /><span>{t('use_another_account')}</span></button>
+              <button type="button" disabled={busy} onClick={handleResendVerification} className="c-btn w-full py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-sm"><RefreshCw className="w-4 h-4 shrink-0" /><span>{t('verify_email_resend_button')}</span></button>
+              <button type="button" disabled={busy} onClick={() => signOutUser()} className="c-btn w-full py-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"><LogOut className="w-3.5 h-3.5 shrink-0" /><span>{t('use_another_account')}</span></button>
             </div>
           </div>
         ) : (
-          <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-5">
-            <div className="grid grid-cols-2 p-1 bg-slate-100 rounded-lg border border-slate-200">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-xs space-y-5">
+            <div className="grid grid-cols-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
               {[['signin', t('auth_mode_sign_in')], ['signup', t('auth_mode_sign_up')]].map(([m, lbl]) => (
-                <button key={m} type="button" onClick={() => { setMode(m); setErrorMsg(null); setInfoMsg(null); }} className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap truncate px-2 ${mode === m ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`}>{lbl}</button>
+                <button key={m} type="button" onClick={() => { setMode(m); setErrorMsg(null); setInfoMsg(null); }} className={`py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap truncate px-2 ${mode === m ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xs' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>{lbl}</button>
               ))}
             </div>
             {errorMsg && <div className="c-err">{errorMsg}</div>}
@@ -597,12 +691,12 @@ export function AuthScreen({ pendingUser, onVerifiedSuccess }) {
               <div><label className="c-lbl">{t('email_address_label')}</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('win_placeholder_email')} required className="c-in" /></div>
               <div>
                 <div className="flex items-center justify-between mb-1 gap-2">
-                  <label className="block text-xs font-semibold text-slate-700">{t('password_label')}</label>
-                  {mode === 'signin' && <button type="button" onClick={handleForgotPassword} className="text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer whitespace-nowrap shrink-0">{t('forgot_password')}</button>}
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">{t('password_label')}</label>
+                  {mode === 'signin' && <button type="button" onClick={handleForgotPassword} className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 cursor-pointer whitespace-nowrap shrink-0">{t('forgot_password')}</button>}
                 </div>
                 <div className="relative">
                   <input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('min_6_chars')} required className="c-in pr-10" />
-                  <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? t('hide_password') : t('show_password')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer">
+                  <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? t('hide_password') : t('show_password')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
@@ -613,24 +707,24 @@ export function AuthScreen({ pendingUser, onVerifiedSuccess }) {
               <button type="submit" disabled={busy} className="c-btn c-btn-p w-full py-2.5 text-sm">{busy ? t('win_please_wait') : mode === 'signin' ? t('sign_in_with_email') : t('sign_up_with_email')}</button>
             </form>
             <div className="relative flex items-center justify-center">
-              <div className="border-t border-slate-200 w-full" />
-              <span className="bg-white px-2.5 text-[11px] font-medium text-slate-400 uppercase tracking-wider shrink-0">{t('or_continue_with')}</span>
-              <div className="border-t border-slate-200 w-full" />
+              <div className="border-t border-slate-200 dark:border-slate-700 w-full" />
+              <span className="bg-white dark:bg-slate-900 px-2.5 text-[11px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider shrink-0">{t('or_continue_with')}</span>
+              <div className="border-t border-slate-200 dark:border-slate-700 w-full" />
             </div>
             {externalBrowserPending ? (
-              <div className="p-3.5 rounded-lg bg-blue-50 border border-blue-200 space-y-2.5">
+              <div className="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/80 space-y-2.5">
                 <div className="flex items-start gap-2.5">
-                  <ExternalLink className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                  <ExternalLink className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-slate-900">{t('win_browser_signin_title')}</div>
-                    <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">{t('win_browser_signin_desc')}</p>
+                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100">{t('win_browser_signin_title')}</div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">{t('win_browser_signin_desc')}</p>
                   </div>
                 </div>
                 <button type="button" onClick={handleCancelExternalGoogle} className="c-btn c-btn-s w-full py-1.5 rounded-md"><X className="w-3.5 h-3.5 shrink-0" /><span>{t('win_cancel_browser_signin')}</span></button>
               </div>
             ) : (
               <button type="button" disabled={busy} onClick={handleGoogleSignIn} className="c-btn c-btn-s w-full py-2.5 text-sm">
-                <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" /><span>{isTauriDesktop() ? t('win_google_external') : t('win_google_account')}</span>
+                <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" /><span>{isTauriDesktop() ? t('win_google_external') : t('win_google_account')}</span>
               </button>
             )}
           </div>
@@ -678,13 +772,13 @@ export function StaffHoursBalanceChart({ staffDirectory, shifts, rustRows, title
     <SurfaceCard className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold text-slate-900">{title ?? t('chart_title')}</h3>
-          <p className="text-xs text-slate-500 mt-0.5">{t('win_chart_subtitle')}</p>
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{title ?? t('chart_title')}</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('win_chart_subtitle')}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-3 @xl:gap-4 text-xs text-slate-600">
-          <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block" />{t('win_chart_verified')}</span>
-          <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-blue-600 inline-block" />{t('win_chart_scheduled')}</span>
-          <span className="inline-flex items-center gap-1.5"><span className="w-0.5 h-3 bg-slate-900 inline-block" />{t('win_chart_target')}</span>
+        <div className="flex flex-wrap items-center gap-3 @xl:gap-4 text-xs text-slate-600 dark:text-slate-300">
+          <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-emerald-600 dark:bg-emerald-500 inline-block" />{t('win_chart_verified')}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-xs bg-blue-600 dark:bg-blue-500 inline-block" />{t('win_chart_scheduled')}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="w-0.5 h-3 bg-slate-900 dark:bg-slate-200 inline-block" />{t('win_chart_target')}</span>
         </div>
       </div>
       <div className="space-y-3">
@@ -694,20 +788,20 @@ export function StaffHoursBalanceChart({ staffDirectory, shifts, rustRows, title
           const targetX = Math.min(barW - 1, Math.max(2, (row.target / maxAxis) * barW));
           const pct = Math.round(row.ratio * 100);
           return (
-            <div key={row.uid} className="grid grid-cols-1 @xl:grid-cols-[164px_1fr_148px] @4xl:grid-cols-[190px_1fr_160px] items-stretch @xl:items-center gap-1.5 @xl:gap-4 rounded-lg px-2 -mx-2 py-1 hover:bg-slate-50/90 transition-colors duration-150">
+            <div key={row.uid} className="grid grid-cols-1 @xl:grid-cols-[164px_1fr_148px] @4xl:grid-cols-[190px_1fr_160px] items-stretch @xl:items-center gap-1.5 @xl:gap-4 rounded-lg px-2 -mx-2 py-1 hover:bg-slate-50/90 dark:hover:bg-slate-800/60 transition-colors duration-150">
               <div className="flex items-baseline justify-between gap-2 @xl:block min-w-0">
-                <div className="text-xs font-semibold text-slate-900 truncate">{row.name}</div>
-                <div className="text-[11px] text-slate-500 truncate">{row.department}</div>
+                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{row.name}</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{row.department}</div>
               </div>
               <svg viewBox={`0 0 ${barW} 20`} preserveAspectRatio="xMinYMid meet" className="w-full h-5 overflow-visible" role="img" aria-label={`${row.name}: ${t('chart_hours_format', formatHours(row.logged), formatHours(row.scheduled), row.target)}`}>
-                <rect x={0} y={3} width={barW} height={14} rx={4} fill="#f1f5f9" />
-                {loggedW > 0 && <rect x={0} y={3} width={loggedW} height={14} rx={schedW > 0 ? 0 : 4} fill="#059669" className="cadence-bar-animate" />}
-                {schedW > 0 && <rect x={loggedW} y={3} width={schedW} height={14} rx={2} fill="#2563eb" className="cadence-bar-animate" />}
-                <line x1={targetX} y1={0} x2={targetX} y2={20} stroke="#0f172a" strokeWidth={2} />
+                <rect x={0} y={3} width={barW} height={14} rx={4} className="fill-slate-100 dark:fill-slate-800" />
+                {loggedW > 0 && <rect x={0} y={3} width={loggedW} height={14} rx={schedW > 0 ? 0 : 4} className="fill-emerald-600 dark:fill-emerald-500 cadence-bar-animate" />}
+                {schedW > 0 && <rect x={loggedW} y={3} width={schedW} height={14} rx={2} className="fill-blue-600 dark:fill-blue-500 cadence-bar-animate" />}
+                <line x1={targetX} y1={0} x2={targetX} y2={20} strokeWidth={2} className="stroke-slate-900 dark:stroke-slate-200" />
               </svg>
-              <div className="flex items-center justify-between @xl:justify-end gap-2 text-xs font-mono-tabular text-slate-700 whitespace-nowrap">
+              <div className="flex items-center justify-between @xl:justify-end gap-2 text-xs font-mono-tabular text-slate-700 dark:text-slate-300 whitespace-nowrap">
                 <span>{t('chart_hours_format', formatHours(row.logged), formatHours(row.scheduled), row.target)}</span>
-                <span className={`font-semibold ${pct >= 100 ? 'text-amber-700' : pct <= 60 ? 'text-emerald-700' : 'text-slate-700'}`}>{pct}%</span>
+                <span className={`font-semibold ${pct >= 100 ? 'text-amber-700 dark:text-amber-300' : pct <= 60 ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-700 dark:text-slate-300'}`}>{pct}%</span>
               </div>
             </div>
           );

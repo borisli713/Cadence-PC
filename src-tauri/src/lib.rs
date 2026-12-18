@@ -42,6 +42,8 @@ pub mod svg_charts;
 pub mod swap_matcher;
 pub mod sync_reconciler;
 pub mod team_digest;
+pub mod theme;
+pub mod theme_palettes;
 pub mod time_off_planner;
 pub mod updater;
 pub mod validation;
@@ -517,6 +519,11 @@ pub fn run() {
             let resolved_lang = i18n::resolve_effective_language(&pref, None);
             let tray_copy = i18n::get_tray_locale_strings(&resolved_lang);
 
+            let theme_pref = store_state
+                .load_theme_preference(store_path.as_deref())
+                .unwrap_or_else(|| "system".to_string());
+            theme::apply_window_theme(app.handle(), &theme_pref);
+
             if let Some(main_win) = app.get_webview_window("main") {
                 let _ = main_win.set_title(&tray_copy.window_title);
             }
@@ -662,6 +669,11 @@ pub fn run() {
             i18n::get_i18n_bundle_cmd,
             i18n::save_language_preference_cmd,
             i18n::get_supported_languages_cmd,
+            theme::get_theme_preference_cmd,
+            theme::save_theme_preference_cmd,
+            theme_palettes::get_theme_palette_cmd,
+            theme_palettes::audit_theme_contrast_cmd,
+            theme_palettes::count_department_visual_profiles_cmd,
             locale_dictionaries::get_locale_export_headers_cmd,
             locale_dictionaries::get_locale_typography_cmd,
             svg_charts::render_workspace_svg_charts_cmd,

@@ -660,5 +660,12 @@
   "win_auth_popup_closed": "La finestra di accesso Google è stata chiusa.",
   "win_auth_popup_blocked": "Popup bloccato. Consenti i popup o accedi con email e password.",
   "win_auth_generic_fail": "Autenticazione non riuscita. Riprova.",
-  "win_support": "Supporto"
+  "win_support": "Supporto",
+  "theme_label": "Tema",
+  "theme_subtitle": "Scegli Chiaro, Scuro o segui automaticamente il tema del computer.",
+  "theme_system": "Sistema",
+  "theme_light": "Chiaro",
+  "theme_dark": "Scuro",
+  "theme_system_active_light": "Auto · Chiaro rilevato",
+  "theme_system_active_dark": "Auto · Scuro rilevato"
 }

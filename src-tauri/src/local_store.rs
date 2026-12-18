@@ -25,6 +25,8 @@ struct PersistedDesktopState {
     seen_manager_work_keys: HashMap<String, Vec<String>>,
     #[serde(default)]
     language_preference: Option<String>,
+    #[serde(default)]
+    theme_preference: Option<String>,
 }
 
 #[derive(Default)]
@@ -69,6 +71,7 @@ impl LocalStoreState {
                 && guard.seen_notification_ids.is_empty()
                 && guard.seen_manager_work_keys.is_empty()
                 && guard.language_preference.is_none()
+                && guard.theme_preference.is_none()
                 && p.exists()
             {
                 *guard = load_state_from_path(p);
@@ -88,6 +91,24 @@ impl LocalStoreState {
         self.hydrate_from_disk_if_empty(store_file);
         if let Ok(mut guard) = self.inner.lock() {
             guard.language_preference = Some(language.to_string());
+            if let Some(p) = store_file {
+                save_state_to_path(p, &guard);
+            }
+        }
+    }
+
+    pub fn load_theme_preference(&self, store_file: Option<&Path>) -> Option<String> {
+        self.hydrate_from_disk_if_empty(store_file);
+        if let Ok(guard) = self.inner.lock() {
+            return guard.theme_preference.clone();
+        }
+        None
+    }
+
+    pub fn save_theme_preference(&self, store_file: Option<&Path>, theme: &str) {
+        self.hydrate_from_disk_if_empty(store_file);
+        if let Ok(mut guard) = self.inner.lock() {
+            guard.theme_preference = Some(theme.to_string());
             if let Some(p) = store_file {
                 save_state_to_path(p, &guard);
             }

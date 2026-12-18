@@ -660,5 +660,12 @@
   "win_auth_popup_closed": "Google 登入視窗在完成前已關閉。",
   "win_auth_popup_blocked": "彈出視窗已被封鎖。請允許彈出視窗，或改用電子郵件與密碼登入。",
   "win_auth_generic_fail": "身分驗證失敗，請再試一次。",
-  "win_support": "支援中心"
+  "win_support": "支援中心",
+  "theme_label": "外觀主題",
+  "theme_subtitle": "選擇淺色、深色，或自動偵測並跟隨電腦系統主題。",
+  "theme_system": "跟隨系統",
+  "theme_light": "淺色",
+  "theme_dark": "深色",
+  "theme_system_active_light": "自動 · 已偵測淺色模式",
+  "theme_system_active_dark": "自動 · 已偵測深色模式"
 }

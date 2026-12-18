@@ -91,44 +91,44 @@ export function OverviewScreen({ data, onNavigate, onQuickLogReport, onQuickRequ
     <div className="space-y-5 @xl:space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-xl @xl:text-2xl font-bold text-slate-900">{t('welcome_back_format', profile.displayName)}</h1>
-          <p className="text-xs @xl:text-sm text-slate-500 mt-1">{profile.department} · {isManager ? t('manager_workspace') : t('staff_member')} · {t('win_target_week_format', profile.weeklyHoursTarget)}</p>
+          <h1 className="text-xl @xl:text-2xl font-bold text-slate-900 dark:text-slate-100">{t('welcome_back_format', profile.displayName)}</h1>
+          <p className="text-xs @xl:text-sm text-slate-500 dark:text-slate-400 mt-1">{profile.department} · {isManager ? t('manager_workspace') : t('staff_member')} · {t('win_target_week_format', profile.weeklyHoursTarget)}</p>
         </div>
       </div>
 
       <SurfaceCard className="space-y-3">
-        <div className="text-xs font-bold uppercase tracking-wider text-slate-500">{t('win_quick_actions')}</div>
+        <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t('win_quick_actions')}</div>
         <div className="flex flex-wrap items-center gap-2.5">
           <button type="button" onClick={onQuickLogReport} className="c-btn c-btn-p px-3.5"><ClipboardCheck className="w-4 h-4 shrink-0" /><span>{t('btn_log_shift_report')}</span></button>
-          {isManager && <button type="button" onClick={() => onNavigate(CadenceTab.APPROVALS)} className="c-btn px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white"><CheckCircle2 className="w-4 h-4 shrink-0" /><span>{t('btn_review_approvals_format', pendingApprovalsCount)}</span></button>}
-          <button type="button" onClick={onQuickRequestChange} className="c-btn c-btn-s"><CalendarClock className="w-4 h-4 text-slate-600 shrink-0" /><span>{t('btn_request_shift_change')}</span></button>
-          <button type="button" onClick={() => onNavigate(CadenceTab.MY_SCHEDULE)} className="c-btn c-btn-s"><Calendar className="w-4 h-4 text-slate-600 shrink-0" /><span>{t('nav_my_schedule')}</span></button>
-          <button type="button" onClick={() => onNavigate(CadenceTab.SCHEDULE)} className="c-btn c-btn-s"><Sparkles className="w-4 h-4 text-slate-600 shrink-0" /><span>{t('nav_schedule')}</span></button>
-          <button type="button" onClick={() => onNavigate(CadenceTab.TIME_OFF)} className="c-btn c-btn-s"><CalendarOff className="w-4 h-4 text-slate-600 shrink-0" /><span>{t('btn_time_off_count', pendingTimeOffCount)}</span></button>
-          <button type="button" onClick={() => onNavigate(CadenceTab.HISTORY)} className="c-btn c-btn-s"><History className="w-4 h-4 text-slate-600 shrink-0" /><span>{t('nav_history')}</span></button>
+          {isManager && <button type="button" onClick={() => onNavigate(CadenceTab.APPROVALS)} className="c-btn px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900"><CheckCircle2 className="w-4 h-4 shrink-0" /><span>{t('btn_review_approvals_format', pendingApprovalsCount)}</span></button>}
+          <button type="button" onClick={onQuickRequestChange} className="c-btn c-btn-s"><CalendarClock className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" /><span>{t('btn_request_shift_change')}</span></button>
+          <button type="button" onClick={() => onNavigate(CadenceTab.MY_SCHEDULE)} className="c-btn c-btn-s"><Calendar className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" /><span>{t('nav_my_schedule')}</span></button>
+          <button type="button" onClick={() => onNavigate(CadenceTab.SCHEDULE)} className="c-btn c-btn-s"><Sparkles className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" /><span>{t('nav_schedule')}</span></button>
+          <button type="button" onClick={() => onNavigate(CadenceTab.TIME_OFF)} className="c-btn c-btn-s"><CalendarOff className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" /><span>{t('btn_time_off_count', pendingTimeOffCount)}</span></button>
+          <button type="button" onClick={() => onNavigate(CadenceTab.HISTORY)} className="c-btn c-btn-s"><History className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" /><span>{t('nav_history')}</span></button>
         </div>
       </SurfaceCard>
 
       <div className="grid grid-cols-1 @sm:grid-cols-2 @4xl:grid-cols-4 gap-3 @xl:gap-4">
-        <KpiTile label={t('win_kpi_my_shifts')} value={myShiftsCount} subtext={t('win_kpi_upcoming_active_format', myUpcoming.length)} accentClass="text-blue-700" icon={<Calendar className="w-4 h-4" />} />
-        <KpiTile label={t('kpi_pending_changes')} value={pendingApprovalsCount} subtext={t('win_kpi_pending_time_off_format', pendingTimeOffCount)} accentClass={pendingApprovalsCount > 0 ? 'text-amber-700' : 'text-slate-900'} icon={<CheckCircle2 className="w-4 h-4" />} />
-        <KpiTile label={t('kpi_overlap_conflicts')} value={conflictShiftsCount} subtext={conflictShiftsCount > 0 ? t('kpi_tap_schedule_resolve') : t('kpi_zero_overlaps')} accentClass={conflictShiftsCount > 0 ? 'text-rose-700' : 'text-emerald-700'} icon={<AlertTriangle className="w-4 h-4" />} />
-        <KpiTile label={t('kpi_my_hours_target')} value={t('kpi_hours_value_format', formatHours(totalLoggedHours))} subtext={t('win_target_week_format', profile.weeklyHoursTarget)} accentClass="text-emerald-700" icon={<ClipboardCheck className="w-4 h-4" />} />
+        <KpiTile label={t('win_kpi_my_shifts')} value={myShiftsCount} subtext={t('win_kpi_upcoming_active_format', myUpcoming.length)} accentClass="text-blue-700 dark:text-blue-400" icon={<Calendar className="w-4 h-4" />} />
+        <KpiTile label={t('kpi_pending_changes')} value={pendingApprovalsCount} subtext={t('win_kpi_pending_time_off_format', pendingTimeOffCount)} accentClass={pendingApprovalsCount > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-900 dark:text-slate-100'} icon={<CheckCircle2 className="w-4 h-4" />} />
+        <KpiTile label={t('kpi_overlap_conflicts')} value={conflictShiftsCount} subtext={conflictShiftsCount > 0 ? t('kpi_tap_schedule_resolve') : t('kpi_zero_overlaps')} accentClass={conflictShiftsCount > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'} icon={<AlertTriangle className="w-4 h-4" />} />
+        <KpiTile label={t('kpi_my_hours_target')} value={t('kpi_hours_value_format', formatHours(totalLoggedHours))} subtext={t('win_target_week_format', profile.weeklyHoursTarget)} accentClass="text-emerald-700 dark:text-emerald-400" icon={<ClipboardCheck className="w-4 h-4" />} />
       </div>
 
       <div className="grid grid-cols-1 @3xl:grid-cols-2 gap-4 @xl:gap-5">
         <SurfaceCard className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-slate-900 truncate">{t('section_my_assigned_shifts')}</h2>
-            <button type="button" onClick={() => onNavigate(CadenceTab.MY_SCHEDULE)} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer whitespace-nowrap shrink-0"><span>{t('btn_view_all_count', myShiftsCount)}</span><ArrowRight className="w-3.5 h-3.5 shrink-0" /></button>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{t('section_my_assigned_shifts')}</h2>
+            <button type="button" onClick={() => onNavigate(CadenceTab.MY_SCHEDULE)} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 cursor-pointer whitespace-nowrap shrink-0"><span>{t('btn_view_all_count', myShiftsCount)}</span><ArrowRight className="w-3.5 h-3.5 shrink-0" /></button>
           </div>
           {!myUpcoming.length ? <EmptyStatePanel icon={<Calendar className="w-5 h-5" />} title={t('empty_my_shifts_title')} subtitle={t('empty_my_shifts_subtitle')} /> : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {myUpcoming.map((s) => (
                 <div key={s.id} className="py-2.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-900 truncate">{s.title}</div>
-                    <div className="text-[11px] text-slate-500 font-mono-tabular mt-0.5 truncate">{s.date} · {s.startTime}–{s.endTime} · {s.department}</div>
+                    <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{s.title}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono-tabular mt-0.5 truncate">{s.date} · {s.startTime}–{s.endTime} · {s.department}</div>
                   </div>
                   <ShiftStatusChip status={s.status} />
                 </div>
@@ -139,16 +139,16 @@ export function OverviewScreen({ data, onNavigate, onQuickLogReport, onQuickRequ
 
         <SurfaceCard className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-slate-900 truncate">{t('section_active_team_schedule')}</h2>
-            <button type="button" onClick={() => onNavigate(CadenceTab.SCHEDULE)} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer whitespace-nowrap shrink-0"><span>{t('win_open_calendar')}</span><ArrowRight className="w-3.5 h-3.5 shrink-0" /></button>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{t('section_active_team_schedule')}</h2>
+            <button type="button" onClick={() => onNavigate(CadenceTab.SCHEDULE)} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 cursor-pointer whitespace-nowrap shrink-0"><span>{t('win_open_calendar')}</span><ArrowRight className="w-3.5 h-3.5 shrink-0" /></button>
           </div>
           {!shifts.length ? <EmptyStatePanel icon={<Sparkles className="w-5 h-5" />} title={t('empty_no_shifts_title')} subtitle={isManager ? t('empty_no_shifts_manager') : t('empty_no_shifts_staff')} /> : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {shifts.slice(0, 5).map((s) => (
                 <div key={s.id} className="py-2.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-900 truncate">{s.title}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5 truncate">{s.assignedName.trim() || t('win_open_slot')} · <span className="font-mono-tabular">{s.date} {s.startTime}–{s.endTime}</span></div>
+                    <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{s.title}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">{s.assignedName.trim() || t('win_open_slot')} · <span className="font-mono-tabular">{s.date} {s.startTime}–{s.endTime}</span></div>
                   </div>
                   <ShiftStatusChip status={s.status} />
                 </div>
@@ -159,16 +159,16 @@ export function OverviewScreen({ data, onNavigate, onQuickLogReport, onQuickRequ
 
         <SurfaceCard className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-slate-900 truncate">{t('section_recent_status_updates')}</h2>
-            <button type="button" onClick={() => onNavigate(CadenceTab.APPROVALS)} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer whitespace-nowrap shrink-0"><span>{t('nav_approvals')}</span><ArrowRight className="w-3.5 h-3.5 shrink-0" /></button>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{t('section_recent_status_updates')}</h2>
+            <button type="button" onClick={() => onNavigate(CadenceTab.APPROVALS)} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 cursor-pointer whitespace-nowrap shrink-0"><span>{t('nav_approvals')}</span><ArrowRight className="w-3.5 h-3.5 shrink-0" /></button>
           </div>
           {!scheduleChanges.length ? <EmptyStatePanel icon={<CalendarClock className="w-5 h-5" />} title={t('empty_no_notifs_title')} subtitle={t('empty_no_notifs_subtitle')} /> : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {scheduleChanges.slice(0, 4).map((r) => (
                 <div key={r.id} className="py-2.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-900 truncate">{r.shiftTitle}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5 truncate">{r.requesterName} · {t(`change_type_${r.type}`)} · <span className="font-mono-tabular">{r.proposedDate} {r.proposedStartTime}–{r.proposedEndTime}</span></div>
+                    <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{r.shiftTitle}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">{r.requesterName} · {t(`change_type_${r.type}`)} · <span className="font-mono-tabular">{r.proposedDate} {r.proposedStartTime}–{r.proposedEndTime}</span></div>
                   </div>
                   <ApprovalStatusChip status={r.status} />
                 </div>
@@ -179,16 +179,16 @@ export function OverviewScreen({ data, onNavigate, onQuickLogReport, onQuickRequ
 
         <SurfaceCard className="space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-slate-900 truncate">{t('section_latest_shift_reports')}</h2>
-            <button type="button" onClick={() => onNavigate(CadenceTab.REPORTS)} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer whitespace-nowrap shrink-0"><span>{t('win_all_reports')}</span><ArrowRight className="w-3.5 h-3.5 shrink-0" /></button>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{t('section_latest_shift_reports')}</h2>
+            <button type="button" onClick={() => onNavigate(CadenceTab.REPORTS)} className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 cursor-pointer whitespace-nowrap shrink-0"><span>{t('win_all_reports')}</span><ArrowRight className="w-3.5 h-3.5 shrink-0" /></button>
           </div>
           {!shiftReports.length ? <EmptyStatePanel icon={<ClipboardCheck className="w-5 h-5" />} title={t('empty_no_reports_title')} subtitle={t('empty_no_reports_subtitle')} /> : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {shiftReports.slice(0, 4).map((rep) => (
                 <div key={rep.id} className="py-2.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-slate-900 truncate">{rep.shiftTitle}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5 truncate">{rep.staffName} · <span className="font-mono-tabular">{rep.date} · {t('win_hours_net_format', formatHours(rep.workedHours))}</span></div>
+                    <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{rep.shiftTitle}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">{rep.staffName} · <span className="font-mono-tabular">{rep.date} · {t('win_hours_net_format', formatHours(rep.workedHours))}</span></div>
                   </div>
                   <ReportStatusChip status={rep.status} />
                 </div>
@@ -200,8 +200,8 @@ export function OverviewScreen({ data, onNavigate, onQuickLogReport, onQuickRequ
 
       <SurfaceCard className="space-y-3">
         <div>
-          <h2 className="text-sm font-bold text-slate-900">{t('platforms_section_title')}</h2>
-          <p className="text-xs text-slate-500 mt-0.5">{t('platforms_section_subtitle')}</p>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">{t('platforms_section_title')}</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('platforms_section_subtitle')}</p>
         </div>
         <PlatformLinks variant="cards" className="@3xl:grid-cols-4" />
       </SurfaceCard>
@@ -242,33 +242,33 @@ export function MyScheduleScreen({ data, onNavigate, onInspectShift, onRequestCh
       <div className="flex flex-col @3xl:flex-row @3xl:items-start @3xl:justify-between gap-3 @xl:gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl @xl:text-2xl font-bold text-slate-900">{t('my_schedule_title')}</h1>
+            <h1 className="text-xl @xl:text-2xl font-bold text-slate-900 dark:text-slate-100">{t('my_schedule_title')}</h1>
             <StatusChip label={t('live_sync')} tone="success" />
           </div>
-          <p className="text-xs @xl:text-sm text-slate-500 mt-1">{t('win_my_schedule_subtitle')}</p>
+          <p className="text-xs @xl:text-sm text-slate-500 dark:text-slate-400 mt-1">{t('win_my_schedule_subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button type="button" onClick={handleExportMyIcs} className="c-btn c-btn-s"><Download className="w-4 h-4 text-slate-600 shrink-0" /><span>{t('export_my_ics')}</span></button>
-          <button type="button" onClick={() => onNavigate(CadenceTab.SCHEDULE)} className="c-btn px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white"><Calendar className="w-4 h-4 shrink-0" /><span>{t('full_team_schedule')}</span></button>
+          <button type="button" onClick={handleExportMyIcs} className="c-btn c-btn-s"><Download className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" /><span>{t('export_my_ics')}</span></button>
+          <button type="button" onClick={() => onNavigate(CadenceTab.SCHEDULE)} className="c-btn px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900"><Calendar className="w-4 h-4 shrink-0" /><span>{t('full_team_schedule')}</span></button>
         </div>
       </div>
 
       {nextShift && (
-        <SurfaceCard className="bg-blue-50/40 border-blue-200 space-y-3">
+        <SurfaceCard className="bg-blue-50/40 dark:bg-blue-950/35 border-blue-200 dark:border-blue-800/80 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-blue-700">{t('next_upcoming_shift')}</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">{t('next_upcoming_shift')}</span>
               <StatusChip label={formatRelativeDayBadge(nextShift.date)} tone="info" />
             </div>
             <ShiftStatusChip status={nextShift.status} />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
-              <h2 className="text-lg font-bold text-slate-900">{nextShift.title}</h2>
-              <p className="text-xs text-slate-600 mt-0.5 font-mono-tabular">{nextShift.date} · {nextShift.startTime}–{nextShift.endTime} ({formatHours(nextShift.durationHours)}h) · {nextShift.department}</p>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{nextShift.title}</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 font-mono-tabular">{nextShift.date} · {nextShift.startTime}–{nextShift.endTime} ({formatHours(nextShift.durationHours)}h) · {nextShift.department}</p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button type="button" onClick={() => openGoogleCalendarForShift(nextShift)} className="c-btn c-btn-s px-3"><CalendarPlus className="w-3.5 h-3.5 text-blue-600 shrink-0" /><span>{t('btn_add_to_google_calendar')}</span></button>
+              <button type="button" onClick={() => openGoogleCalendarForShift(nextShift)} className="c-btn c-btn-s px-3"><CalendarPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" /><span>{t('btn_add_to_google_calendar')}</span></button>
               <button type="button" onClick={() => onRequestChange(nextShift)} className="c-btn c-btn-p px-3"><CalendarClock className="w-3.5 h-3.5 shrink-0" /><span>{t('btn_request_change')}</span></button>
             </div>
           </div>
@@ -276,18 +276,18 @@ export function MyScheduleScreen({ data, onNavigate, onInspectShift, onRequestCh
       )}
 
       <div className="grid grid-cols-1 @sm:grid-cols-2 gap-3 @xl:gap-4">
-        <KpiTile label={t('kpi_upcoming_shifts')} value={upcomingShifts.length} subtext={t('win_total_assigned_format', myShifts.length)} accentClass="text-blue-700" icon={<Calendar className="w-4 h-4" />} />
-        <KpiTile label={t('win_scheduled_upcoming_hours')} value={t('kpi_hours_value_format', formatHours(totalScheduledHours))} subtext={t('win_target_week_format', data.profile.weeklyHoursTarget)} accentClass="text-emerald-700" icon={<CheckCircle2 className="w-4 h-4" />} />
+        <KpiTile label={t('kpi_upcoming_shifts')} value={upcomingShifts.length} subtext={t('win_total_assigned_format', myShifts.length)} accentClass="text-blue-700 dark:text-blue-400" icon={<Calendar className="w-4 h-4" />} />
+        <KpiTile label={t('win_scheduled_upcoming_hours')} value={t('kpi_hours_value_format', formatHours(totalScheduledHours))} subtext={t('win_target_week_format', data.profile.weeklyHoursTarget)} accentClass="text-emerald-700 dark:text-emerald-400" icon={<CheckCircle2 className="w-4 h-4" />} />
       </div>
 
       <div className="flex flex-col @2xl:flex-row @2xl:items-center @2xl:justify-between gap-3">
-        <div className="inline-flex items-center gap-1 max-w-full overflow-x-auto cadence-scroll bg-white border border-slate-200 rounded-lg p-1">
+        <div className="inline-flex items-center gap-1 max-w-full overflow-x-auto cadence-scroll bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1">
           {[['upcoming', t('filter_upcoming')], ['all', t('filter_all_assigned')], ['pending_change', t('status_pending_change')], ['completed', t('status_completed')]].map(([key, label]) => (
-            <button key={key} type="button" onClick={() => setFilter(key)} className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${filter === key ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{label}</button>
+            <button key={key} type="button" onClick={() => setFilter(key)} className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${filter === key ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>{label}</button>
           ))}
         </div>
         <div className="relative w-full @2xl:w-64 shrink-0">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder={t('search_my_shifts_label')} className="c-in pl-9 text-xs" />
         </div>
       </div>
@@ -299,19 +299,19 @@ export function MyScheduleScreen({ data, onNavigate, onInspectShift, onRequestCh
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-slate-900 truncate">{shift.title}</h3>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{shift.title}</h3>
                     <StatusChip label={formatRelativeDayBadge(shift.date)} tone="neutral" />
                   </div>
-                  <div className="text-xs text-slate-500 mt-0.5">{shift.department} · <span className="font-mono-tabular">{shift.date} {shift.startTime}–{shift.endTime} ({formatHours(shift.durationHours)}h)</span></div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{shift.department} · <span className="font-mono-tabular">{shift.date} {shift.startTime}–{shift.endTime} ({formatHours(shift.durationHours)}h)</span></div>
                 </div>
                 <ShiftStatusChip status={shift.status} />
               </div>
-              {shift.fairnessNote && <p className="text-xs text-slate-600 line-clamp-2">{shift.fairnessNote}</p>}
-              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100" onClick={(e) => e.stopPropagation()}>
-                <button type="button" onClick={() => openGoogleCalendarForShift(shift)} className="c-btn px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700"><CalendarPlus className="w-3.5 h-3.5 text-blue-600 shrink-0" /><span>{t('btn_calendar')}</span></button>
-                {shift.status !== ShiftStatus.COMPLETED && <button type="button" onClick={() => onRequestChange(shift)} className="c-btn px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700"><CalendarClock className="w-3.5 h-3.5 text-amber-600 shrink-0" /><span>{t('btn_request_change')}</span></button>}
-                <button type="button" onClick={() => onLogReportForShift(shift)} className="c-btn px-2.5 py-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700"><ClipboardCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" /><span>{t('btn_log_report')}</span></button>
-                {data.profile.role === UserRole.MANAGER && <button type="button" onClick={() => onInspectShift(shift)} className="ml-auto text-xs font-semibold text-blue-600 hover:underline cursor-pointer whitespace-nowrap shrink-0">{t('win_details')}</button>}
+              {shift.fairnessNote && <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">{shift.fairnessNote}</p>}
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800" onClick={(e) => e.stopPropagation()}>
+                <button type="button" onClick={() => openGoogleCalendarForShift(shift)} className="c-btn px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"><CalendarPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" /><span>{t('btn_calendar')}</span></button>
+                {shift.status !== ShiftStatus.COMPLETED && <button type="button" onClick={() => onRequestChange(shift)} className="c-btn px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"><CalendarClock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" /><span>{t('btn_request_change')}</span></button>}
+                <button type="button" onClick={() => onLogReportForShift(shift)} className="c-btn px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"><ClipboardCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" /><span>{t('btn_log_report')}</span></button>
+                {data.profile.role === UserRole.MANAGER && <button type="button" onClick={() => onInspectShift(shift)} className="ml-auto text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap shrink-0">{t('win_details')}</button>}
               </div>
             </SurfaceCard>
           ))}
@@ -380,21 +380,21 @@ export function ScheduleFairnessScreen({ data, onNavigate, onInspectShift, onOpe
     <div className="space-y-5 @xl:space-y-6">
       <div className="flex flex-col @3xl:flex-row @3xl:items-start @3xl:justify-between gap-3 @xl:gap-4">
         <div className="min-w-0">
-          <h1 className="text-xl @xl:text-2xl font-bold text-slate-900">{t('schedule_fairness_title')}</h1>
-          <p className="text-xs @xl:text-sm text-slate-500 mt-1">{t('schedule_fairness_subtitle')}</p>
+          <h1 className="text-xl @xl:text-2xl font-bold text-slate-900 dark:text-slate-100">{t('schedule_fairness_title')}</h1>
+          <p className="text-xs @xl:text-sm text-slate-500 dark:text-slate-400 mt-1">{t('schedule_fairness_subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button type="button" onClick={onOpenSubmitAvailability} className="c-btn c-btn-p px-3"><CalendarPlus className="w-3.5 h-3.5 shrink-0" /><span>{t('btn_submit_availability')}</span></button>
-          <button type="button" onClick={() => onNavigate(CadenceTab.MY_SCHEDULE)} className="c-btn c-btn-s px-3"><Calendar className="w-3.5 h-3.5 text-slate-600 shrink-0" /><span>{t('nav_my_schedule')}</span></button>
-          <button type="button" onClick={handleExportTeamIcs} className="c-btn c-btn-s px-3"><Download className="w-3.5 h-3.5 text-slate-600 shrink-0" /><span>{t('btn_export_ics')}</span></button>
+          <button type="button" onClick={() => onNavigate(CadenceTab.MY_SCHEDULE)} className="c-btn c-btn-s px-3"><Calendar className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300 shrink-0" /><span>{t('nav_my_schedule')}</span></button>
+          <button type="button" onClick={handleExportTeamIcs} className="c-btn c-btn-s px-3"><Download className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300 shrink-0" /><span>{t('btn_export_ics')}</span></button>
         </div>
       </div>
 
       {isManager && (
         <SurfaceCard className="space-y-3">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">{t('win_manager_fairness_automation')}</div>
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t('win_manager_fairness_automation')}</div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <button type="button" disabled={busyAction !== null} onClick={() => runAction('generate', async () => { const res = await onGenerateWeeklySchedule(addDaysIso(getMondayIso(), 7)); onShowFeedback(res.assigned === 0 && res.open === 0 ? t('vm_banner_week_populated') : t('vm_banner_week_generated', res.assigned, res.open, 0)); })} className="c-btn px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white"><Sparkles className="w-3.5 h-3.5 shrink-0" /><span>{busyAction === 'generate' ? t('win_generating') : t('btn_generate_week')}</span></button>
+            <button type="button" disabled={busyAction !== null} onClick={() => runAction('generate', async () => { const res = await onGenerateWeeklySchedule(addDaysIso(getMondayIso(), 7)); onShowFeedback(res.assigned === 0 && res.open === 0 ? t('vm_banner_week_populated') : t('vm_banner_week_generated', res.assigned, res.open, 0)); })} className="c-btn px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900"><Sparkles className="w-3.5 h-3.5 shrink-0" /><span>{busyAction === 'generate' ? t('win_generating') : t('btn_generate_week')}</span></button>
             <button type="button" disabled={busyAction !== null} onClick={() => runAction('arrange', async () => { const c = await onCommitFairnessPlan(); onShowFeedback(c === 0 ? t('vm_banner_no_overlaps') : t('vm_banner_overlaps_arranged', c)); })} className="c-btn px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white"><Sparkles className="w-3.5 h-3.5 shrink-0" /><span>{busyAction === 'arrange' ? t('win_arranging') : t('btn_arrange_overlaps_count', conflictCount)}</span></button>
             <button type="button" disabled={busyAction !== null} onClick={() => runAction('open', async () => { const c = await onCommitOpenShiftPlan(); onShowFeedback(c === 0 ? t('vm_banner_no_open_eligible') : t('vm_banner_open_assigned', c)); })} className="c-btn px-3.5 py-2 bg-violet-600 hover:bg-violet-700 text-white"><UserCheck className="w-3.5 h-3.5 shrink-0" /><span>{busyAction === 'open' ? t('win_assigning') : t('btn_assign_open_count', openCount)}</span></button>
             <button type="button" onClick={() => onOpenAddShift(todayIso)} className="c-btn c-btn-s"><Plus className="w-3.5 h-3.5 shrink-0" /><span>{t('btn_add_shift')}</span></button>
@@ -404,25 +404,25 @@ export function ScheduleFairnessScreen({ data, onNavigate, onInspectShift, onOpe
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 max-w-full overflow-x-auto cadence-scroll bg-white border border-slate-200 rounded-lg p-1">
+        <div className="inline-flex items-center gap-1 max-w-full overflow-x-auto cadence-scroll bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1">
           {[['calendar', t('subtab_calendar')], ['table', t('subtab_shift_table')], ['submissions', t('filter_count_format', t('subtab_submissions'), activeSubmissions.length)]].map(([k, lbl]) => (
-            <button key={k} type="button" onClick={() => setSubTab(k)} className={`px-3.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${subTab === k ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{lbl}</button>
+            <button key={k} type="button" onClick={() => setSubTab(k)} className={`px-3.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${subTab === k ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>{lbl}</button>
           ))}
         </div>
         {subTab === 'calendar' && (
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 cursor-pointer whitespace-nowrap">
+            <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap">
               <input type="checkbox" checked={myShiftsOnly} onChange={(e) => setMyShiftsOnly(e.target.checked)} className="w-3.5 h-3.5 accent-blue-600 cursor-pointer" /><span>{t('win_my_shifts_only')}</span>
             </label>
-            <div className="inline-flex items-center bg-white border border-slate-200 rounded-lg p-0.5">
+            <div className="inline-flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-0.5">
               {[['week', t('week_label')], ['month', t('month_label')]].map(([m, lbl]) => (
-                <button key={m} type="button" onClick={() => setCalendarMode(m)} className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${calendarMode === m ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>{lbl}</button>
+                <button key={m} type="button" onClick={() => setCalendarMode(m)} className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap ${calendarMode === m ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'text-slate-600 dark:text-slate-300'}`}>{lbl}</button>
               ))}
             </div>
-            <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5">
-              <button type="button" onClick={() => setAnchorDate((p) => (calendarMode === 'week' ? addDaysIso(p, -7) : addMonthsIso(p, -1)))} aria-label={t('cd_previous_period')} className="p-1.5 rounded-md hover:bg-slate-100 text-slate-700 cursor-pointer"><ChevronLeft className="w-4 h-4" /></button>
-              <button type="button" onClick={() => setAnchorDate(getMondayIso())} className="px-2.5 py-1 rounded-md hover:bg-slate-100 text-xs font-semibold text-slate-800 cursor-pointer whitespace-nowrap">{t('today_label')}</button>
-              <button type="button" onClick={() => setAnchorDate((p) => (calendarMode === 'week' ? addDaysIso(p, 7) : addMonthsIso(p, 1)))} aria-label={t('cd_next_period')} className="p-1.5 rounded-md hover:bg-slate-100 text-slate-700 cursor-pointer"><ChevronRight className="w-4 h-4" /></button>
+            <div className="inline-flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-0.5">
+              <button type="button" onClick={() => setAnchorDate((p) => (calendarMode === 'week' ? addDaysIso(p, -7) : addMonthsIso(p, -1)))} aria-label={t('cd_previous_period')} className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer"><ChevronLeft className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setAnchorDate(getMondayIso())} className="px-2.5 py-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer whitespace-nowrap">{t('today_label')}</button>
+              <button type="button" onClick={() => setAnchorDate((p) => (calendarMode === 'week' ? addDaysIso(p, 7) : addMonthsIso(p, 1)))} aria-label={t('cd_next_period')} className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer"><ChevronRight className="w-4 h-4" /></button>
             </div>
           </div>
         )}
@@ -437,21 +437,21 @@ export function ScheduleFairnessScreen({ data, onNavigate, onInspectShift, onOpe
             const dateShort = new Intl.DateTimeFormat(bcp47Tag || undefined, { month: 'short', day: 'numeric' }).format(dt);
             const isToday = dayIso === todayIso;
             return (
-              <div key={dayIso} className={`bg-white border rounded-xl p-3 flex flex-col gap-2.5 min-w-0 min-h-36 @5xl:min-h-48 ${isToday ? 'border-blue-400 ring-1 ring-blue-100' : 'border-slate-200'}`}>
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div key={dayIso} className={`bg-white dark:bg-slate-900 border rounded-xl p-3 flex flex-col gap-2.5 min-w-0 min-h-36 @5xl:min-h-48 ${isToday ? 'border-blue-400 dark:border-blue-500 ring-1 ring-blue-100 dark:ring-blue-900/60' : 'border-slate-200 dark:border-slate-800'}`}>
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
                   <div>
-                    <div className={`text-xs font-bold ${isToday ? 'text-blue-700' : 'text-slate-900'}`}>{weekday}</div>
-                    <div className="text-[11px] font-mono-tabular text-slate-500">{dateShort}</div>
+                    <div className={`text-xs font-bold ${isToday ? 'text-blue-700 dark:text-blue-400' : 'text-slate-900 dark:text-slate-100'}`}>{weekday}</div>
+                    <div className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">{dateShort}</div>
                   </div>
-                  {isManager && <button type="button" onClick={() => onOpenAddShift(dayIso)} aria-label={`${t('btn_add_shift')} ${dayIso}`} className="p-1 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 cursor-pointer"><Plus className="w-3.5 h-3.5" /></button>}
+                  {isManager && <button type="button" onClick={() => onOpenAddShift(dayIso)} aria-label={`${t('btn_add_shift')} ${dayIso}`} className="p-1 rounded-md text-slate-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/60 cursor-pointer"><Plus className="w-3.5 h-3.5" /></button>}
                 </div>
-                {!dayShifts.length ? <div className="text-[11px] text-slate-400 py-4 text-center">{t('win_no_shifts')}</div> : (
+                {!dayShifts.length ? <div className="text-[11px] text-slate-400 dark:text-slate-500 py-4 text-center">{t('win_no_shifts')}</div> : (
                   <div className="space-y-2">
                     {dayShifts.map((s) => (
-                      <button key={s.id} type="button" onClick={() => onInspectShift(s)} className="w-full text-left p-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer space-y-1">
-                        <div className="text-xs font-semibold text-slate-900 truncate">{s.title}</div>
-                        <div className="text-[11px] font-mono-tabular text-slate-600">{s.startTime}–{s.endTime}</div>
-                        <div className="text-[11px] text-slate-600 truncate">{s.assignedName.trim() || t('win_open_slot')}</div>
+                      <button key={s.id} type="button" onClick={() => onInspectShift(s)} className="w-full text-left p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer space-y-1">
+                        <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">{s.title}</div>
+                        <div className="text-[11px] font-mono-tabular text-slate-600 dark:text-slate-300">{s.startTime}–{s.endTime}</div>
+                        <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate">{s.assignedName.trim() || t('win_open_slot')}</div>
                         <ShiftStatusChip status={s.status} />
                       </button>
                     ))}
@@ -464,28 +464,28 @@ export function ScheduleFairnessScreen({ data, onNavigate, onInspectShift, onOpe
       )}
 
       {subTab === 'calendar' && calendarMode === 'month' && (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto cadence-scroll">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto cadence-scroll">
           <div className="min-w-[680px]">
-            <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-500">
+            <div className="grid grid-cols-7 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">
               {monthHeaders.map((d, idx) => <div key={idx} className="px-2.5 @3xl:px-3 py-2">{d}</div>)}
             </div>
-            <div className="grid grid-cols-7 divide-x divide-y divide-slate-200">
+            <div className="grid grid-cols-7 divide-x divide-y divide-slate-200 dark:divide-slate-800">
               {monthGridDays.map(({ iso, inCurrentMonth }) => {
                 const dayShifts = visibleCalendarShifts.filter((s) => s.date === iso);
                 const isToday = iso === todayIso;
                 return (
-                  <div key={iso} className={`min-h-24 @5xl:min-h-28 p-1.5 @3xl:p-2 space-y-1.5 min-w-0 ${inCurrentMonth ? 'bg-white' : 'bg-slate-50/70'}`}>
+                  <div key={iso} className={`min-h-24 @5xl:min-h-28 p-1.5 @3xl:p-2 space-y-1.5 min-w-0 ${inCurrentMonth ? 'bg-white dark:bg-slate-900' : 'bg-slate-50/70 dark:bg-slate-950/60'}`}>
                     <div className="flex items-center justify-between">
-                      <span className={`text-xs font-mono-tabular font-semibold px-1.5 py-0.5 rounded ${isToday ? 'bg-blue-600 text-white' : inCurrentMonth ? 'text-slate-900' : 'text-slate-400'}`}>{iso.split('-')[2]}</span>
-                      {isManager && <button type="button" onClick={() => onOpenAddShift(iso)} aria-label={`${t('btn_add_shift')} ${iso}`} className="text-slate-400 hover:text-blue-600 cursor-pointer"><Plus className="w-3 h-3" /></button>}
+                      <span className={`text-xs font-mono-tabular font-semibold px-1.5 py-0.5 rounded ${isToday ? 'bg-blue-600 text-white' : inCurrentMonth ? 'text-slate-900 dark:text-slate-100' : 'text-slate-400 dark:text-slate-500'}`}>{iso.split('-')[2]}</span>
+                      {isManager && <button type="button" onClick={() => onOpenAddShift(iso)} aria-label={`${t('btn_add_shift')} ${iso}`} className="text-slate-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"><Plus className="w-3 h-3" /></button>}
                     </div>
                     <div className="space-y-1">
                       {dayShifts.slice(0, 3).map((s) => (
-                        <button key={s.id} type="button" onClick={() => onInspectShift(s)} className="w-full text-left px-1.5 py-1 rounded bg-slate-100 hover:bg-blue-50 text-[11px] text-slate-800 truncate cursor-pointer block">
+                        <button key={s.id} type="button" onClick={() => onInspectShift(s)} className="w-full text-left px-1.5 py-1 rounded bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/60 text-[11px] text-slate-800 dark:text-slate-200 truncate cursor-pointer block">
                           <span className="font-mono-tabular font-semibold">{s.startTime}</span> {s.assignedName.trim() || t('win_open_short')}
                         </button>
                       ))}
-                      {dayShifts.length > 3 && <div className="text-[10px] font-semibold text-slate-500 px-1">{t('win_more_format', dayShifts.length - 3)}</div>}
+                      {dayShifts.length > 3 && <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 px-1">{t('win_more_format', dayShifts.length - 3)}</div>}
                     </div>
                   </div>
                 );
@@ -498,35 +498,35 @@ export function ScheduleFairnessScreen({ data, onNavigate, onInspectShift, onOpe
       {subTab === 'table' && (
         <div className="space-y-4">
           <div className="flex flex-col @2xl:flex-row @2xl:items-center @2xl:justify-between gap-3">
-            <div className="inline-flex items-center gap-1 max-w-full overflow-x-auto cadence-scroll bg-white border border-slate-200 rounded-lg p-1">
+            <div className="inline-flex items-center gap-1 max-w-full overflow-x-auto cadence-scroll bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1">
               {[['all', t('filter_all')], ['mine', t('filter_mine')], ['open', t('filter_count_format', t('filter_open'), openCount)], ['overlaps', t('filter_count_format', t('filter_overlaps'), conflictCount)], ['completed', t('status_completed')]].map(([k, lbl]) => (
-                <button key={k} type="button" onClick={() => setTableFilter(k)} className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${tableFilter === k ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{lbl}</button>
+                <button key={k} type="button" onClick={() => setTableFilter(k)} className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${tableFilter === k ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>{lbl}</button>
               ))}
             </div>
             <div className="relative w-full @2xl:w-64 shrink-0">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder={t('search_team_shifts_label')} className="c-in pl-9 text-xs" />
             </div>
           </div>
           {!tableShifts.length ? <EmptyStatePanel icon={<Calendar className="w-5 h-5" />} title={t('empty_shifts_filter_title')} subtitle={t('empty_shifts_filter_subtitle')} /> : (
-            <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto cadence-scroll">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto cadence-scroll">
               <table className="w-full min-w-[620px] text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     <th className="py-3 px-4">{t('win_table_shift')}</th><th className="py-3 px-4">{t('win_table_date_window')}</th><th className="py-3 px-4">{t('win_table_assignee')}</th><th className="py-3 px-4">{t('win_table_status')}</th><th className="py-3 px-4 text-right">{t('win_table_action')}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                   {tableShifts.map((s) => {
                     const canClaim = s.status !== ShiftStatus.COMPLETED && (s.status === ShiftStatus.OPEN || s.assignedUid === data.profile.uid);
                     return (
-                      <tr key={s.id} onClick={() => onInspectShift(s)} className="hover:bg-slate-50 cursor-pointer">
-                        <td className="py-3 px-4"><div className="font-semibold text-slate-900">{s.title}</div><div className="text-[11px] text-slate-500">{s.department}</div></td>
-                        <td className="py-3 px-4 font-mono-tabular text-slate-700 whitespace-nowrap">{s.date} · {s.startTime}–{s.endTime} ({formatHours(s.durationHours)}h)</td>
-                        <td className="py-3 px-4 text-slate-800">{s.assignedName.trim() || t('open_unassigned')}</td>
+                      <tr key={s.id} onClick={() => onInspectShift(s)} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer">
+                        <td className="py-3 px-4"><div className="font-semibold text-slate-900 dark:text-slate-100">{s.title}</div><div className="text-[11px] text-slate-500 dark:text-slate-400">{s.department}</div></td>
+                        <td className="py-3 px-4 font-mono-tabular text-slate-700 dark:text-slate-300 whitespace-nowrap">{s.date} · {s.startTime}–{s.endTime} ({formatHours(s.durationHours)}h)</td>
+                        <td className="py-3 px-4 text-slate-800 dark:text-slate-200">{s.assignedName.trim() || t('open_unassigned')}</td>
                         <td className="py-3 px-4"><ShiftStatusChip status={s.status} /></td>
                         <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          {canClaim ? <button type="button" onClick={() => onRequestChangeForShift(s)} className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer whitespace-nowrap">{s.status === ShiftStatus.OPEN ? t('win_claim') : t('btn_request_change')}</button> : <button type="button" onClick={() => onInspectShift(s)} className="text-xs font-semibold text-slate-600 hover:underline cursor-pointer whitespace-nowrap">{t('win_inspect')}</button>}
+                          {canClaim ? <button type="button" onClick={() => onRequestChangeForShift(s)} className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap">{s.status === ShiftStatus.OPEN ? t('win_claim') : t('btn_request_change')}</button> : <button type="button" onClick={() => onInspectShift(s)} className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline cursor-pointer whitespace-nowrap">{t('win_inspect')}</button>}
                         </td>
                       </tr>
                     );
@@ -548,15 +548,15 @@ export function ScheduleFairnessScreen({ data, onNavigate, onInspectShift, onOpe
                 <SurfaceCard key={sub.id} className="space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 truncate">{sub.staffName} · {sub.shiftTitle}</div>
-                      <div className="text-xs text-slate-500 font-mono-tabular mt-0.5">{sub.date} · {sub.startTime}–{sub.endTime} · {sub.department}</div>
+                      <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">{sub.staffName} · {sub.shiftTitle}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 font-mono-tabular mt-0.5">{sub.date} · {sub.startTime}–{sub.endTime} · {sub.department}</div>
                     </div>
                     <SubmissionStatusChip status={sub.status} />
                   </div>
-                  {sub.notes && <p className="text-xs text-slate-600">{sub.notes}</p>}
+                  {sub.notes && <p className="text-xs text-slate-600 dark:text-slate-300">{sub.notes}</p>}
                   {sub.status === SubmissionStatus.SUBMITTED && (sub.staffUid === data.profile.uid || isManager) && (
                     <div className="pt-1 flex justify-end">
-                      <button type="button" onClick={async () => { await onWithdrawSubmission(sub.id); onShowFeedback(t('vm_banner_availability_withdrawn')); }} className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline cursor-pointer whitespace-nowrap"><Trash2 className="w-3.5 h-3.5 shrink-0" /><span>{t('btn_withdraw_submission')}</span></button>
+                      <button type="button" onClick={async () => { await onWithdrawSubmission(sub.id); onShowFeedback(t('vm_banner_availability_withdrawn')); }} className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 dark:text-rose-400 hover:underline cursor-pointer whitespace-nowrap"><Trash2 className="w-3.5 h-3.5 shrink-0" /><span>{t('btn_withdraw_submission')}</span></button>
                     </div>
                   )}
                 </SurfaceCard>
@@ -654,18 +654,18 @@ export function ShiftReportsScreen({ data, prelinkedShift, openLogModalInitially
     <div className="space-y-5 @xl:space-y-6">
       <div className="flex flex-col @3xl:flex-row @3xl:items-start @3xl:justify-between gap-3 @xl:gap-4">
         <div className="min-w-0">
-          <h1 className="text-xl @xl:text-2xl font-bold text-slate-900">{t('shift_reports_title')}</h1>
-          <p className="text-xs @xl:text-sm text-slate-500 mt-1">{t('shift_reports_subtitle')}</p>
+          <h1 className="text-xl @xl:text-2xl font-bold text-slate-900 dark:text-slate-100">{t('shift_reports_title')}</h1>
+          <p className="text-xs @xl:text-sm text-slate-500 dark:text-slate-400 mt-1">{t('shift_reports_subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {filteredReports.length > 0 && <button type="button" onClick={handleExportCsv} className="c-btn c-btn-s"><Download className="w-4 h-4 text-slate-600 shrink-0" /><span>{t('win_export_csv')}</span></button>}
+          {filteredReports.length > 0 && <button type="button" onClick={handleExportCsv} className="c-btn c-btn-s"><Download className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" /><span>{t('win_export_csv')}</span></button>}
           <button type="button" onClick={() => { setLinkedShiftId(''); setTitle(t('default_shift_morning')); setDepartment(data.profile.department); setDate(formatIsoDate(new Date())); setStartTime('09:00'); setEndTime('17:00'); setBreakMinutes('30'); setHandoffNotes(''); setErrorMsg(null); setModalOpen(true); }} className="c-btn c-btn-p"><Plus className="w-4 h-4 shrink-0" /><span>{t('btn_log_report_short')}</span></button>
         </div>
       </div>
 
-      <div className="inline-flex items-center gap-1 max-w-full overflow-x-auto cadence-scroll bg-white border border-slate-200 rounded-lg p-1">
+      <div className="inline-flex items-center gap-1 max-w-full overflow-x-auto cadence-scroll bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1">
         {[['all', t('win_all_count_format', data.shiftReports.length)], [ShiftReportStatus.SUBMITTED, t('report_status_submitted')], [ShiftReportStatus.VERIFIED, t('report_status_verified')], [ShiftReportStatus.FLAGGED, t('report_status_flagged')]].map(([k, lbl]) => (
-          <button key={k} type="button" onClick={() => setFilter(k)} className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${filter === k ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>{lbl}</button>
+          <button key={k} type="button" onClick={() => setFilter(k)} className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0 ${filter === k ? 'bg-blue-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>{lbl}</button>
         ))}
       </div>
 
@@ -675,19 +675,19 @@ export function ShiftReportsScreen({ data, prelinkedShift, openLogModalInitially
             <SurfaceCard key={rep.id} className="space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-slate-900 truncate">{rep.shiftTitle}</h3>
-                  <div className="text-xs text-slate-500 mt-0.5">{rep.staffName} · {rep.department}</div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{rep.shiftTitle}</h3>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{rep.staffName} · {rep.department}</div>
                 </div>
                 <ReportStatusChip status={rep.status} />
               </div>
-              <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-                <div><div className="text-[11px] text-slate-500">{t('win_date_col')}</div><div className="font-mono-tabular font-semibold text-slate-900">{rep.date}</div></div>
-                <div><div className="text-[11px] text-slate-500">{t('win_clock_col')}</div><div className="font-mono-tabular font-semibold text-slate-900">{rep.actualStartTime}–{rep.actualEndTime}</div></div>
-                <div><div className="text-[11px] text-slate-500">{t('win_net_worked_col')}</div><div className="font-mono-tabular font-semibold text-emerald-700">{formatHours(rep.workedHours)}h ({t('win_break_short_format', rep.breakMinutes)})</div></div>
+              <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs">
+                <div><div className="text-[11px] text-slate-500 dark:text-slate-400">{t('win_date_col')}</div><div className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100">{rep.date}</div></div>
+                <div><div className="text-[11px] text-slate-500 dark:text-slate-400">{t('win_clock_col')}</div><div className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100">{rep.actualStartTime}–{rep.actualEndTime}</div></div>
+                <div><div className="text-[11px] text-slate-500 dark:text-slate-400">{t('win_net_worked_col')}</div><div className="font-mono-tabular font-semibold text-emerald-700 dark:text-emerald-400">{formatHours(rep.workedHours)}h ({t('win_break_short_format', rep.breakMinutes)})</div></div>
               </div>
-              {rep.handoffNotes && <p className="text-xs text-slate-600 leading-relaxed">{rep.handoffNotes}</p>}
+              {rep.handoffNotes && <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{rep.handoffNotes}</p>}
               {isManager && rep.status === ShiftReportStatus.SUBMITTED && (
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                <div className="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                   <button type="button" onClick={async () => { await onVerifyOrFlag(rep, ShiftReportStatus.VERIFIED); onShowFeedback(t('vm_banner_report_verified', rep.staffName, formatHours(rep.workedHours))); }} className="c-btn c-btn-ok"><CheckCircle2 className="w-3.5 h-3.5 shrink-0" /><span>{t('btn_verify_hours_format', formatHours(rep.workedHours))}</span></button>
                   <button type="button" onClick={async () => { await onVerifyOrFlag(rep, ShiftReportStatus.FLAGGED); onShowFeedback(t('vm_banner_report_flagged', rep.staffName)); }} className="c-btn c-btn-d"><Flag className="w-3.5 h-3.5 shrink-0" /><span>{t('btn_flag')}</span></button>
                 </div>
@@ -719,9 +719,9 @@ export function ShiftReportsScreen({ data, prelinkedShift, openLogModalInitially
             <div><label className="c-lbl">{t('clock_out_hhmm')}</label><input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required className="c-in font-mono-tabular" /></div>
             <div><label className="c-lbl">{t('break_minutes_range')}</label><input type="number" min={0} max={180} value={breakMinutes} onChange={(e) => setBreakMinutes(e.target.value)} className="c-in font-mono-tabular" /></div>
           </div>
-          <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs">
-            <span className="font-semibold text-emerald-900">{t('computed_net_hours_format', formatHours(computedHours))}</span>
-            <span className="font-mono-tabular font-bold text-emerald-700 text-sm">{formatHours(computedHours)}h</span>
+          <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 flex items-center justify-between text-xs">
+            <span className="font-semibold text-emerald-900 dark:text-emerald-200">{t('computed_net_hours_format', formatHours(computedHours))}</span>
+            <span className="font-mono-tabular font-bold text-emerald-700 dark:text-emerald-300 text-sm">{formatHours(computedHours)}h</span>
           </div>
           <div><label className="c-lbl">{t('handoff_notes_label')}</label><textarea value={handoffNotes} onChange={(e) => setHandoffNotes(e.target.value)} maxLength={600} rows={3} placeholder={t('win_handoff_placeholder')} className="c-in" /></div>
         </form>

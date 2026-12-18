@@ -28,7 +28,7 @@ import {
 import { formatIsoDate } from './utils';
 import { useCadenceWorkspace } from './useWorkspace';
 import { useI18n } from './i18nStore';
-import { AuthScreen, GitHubLink, LoadingScreen, StatusChip, SupportLink } from './ui';
+import { AuthScreen, GitHubLink, LoadingScreen, StatusChip, SupportLink, ThemeSelector } from './ui';
 import {
   AddShiftDialog,
   AppUpdateDialog,
@@ -121,11 +121,11 @@ export function App() {
   if (profileState.status === 'loading' || !data) return <LoadingScreen stage="syncing" appVersion={appVersion} userEmail={authUser.email} />;
   if (profileState.status === 'error') {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
           <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-            <div><h2 className="text-base font-bold text-slate-900">{t('win_profile_load_error')}</h2><p className="text-xs text-slate-600 mt-1">{profileState.message}</p></div>
+            <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+            <div><h2 className="text-base font-bold text-slate-900 dark:text-slate-100">{t('win_profile_load_error')}</h2><p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{profileState.message}</p></div>
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={refreshVerifiedUser} className="c-btn c-btn-p">{t('retry')}</button>
@@ -141,22 +141,22 @@ export function App() {
   const openLogReport = (shift) => { setPrelinkedReportShift(shift); setOpenReportModalOnNav(true); setActiveTab(CadenceTab.REPORTS); };
 
   const renderSidebar = (compact, inDrawer = false) => (
-    <div className="flex flex-col h-full bg-white border-r border-slate-200 select-none">
-      <div className={`${compact ? 'px-2.5 py-3.5 justify-center' : 'px-4 py-3.5 justify-between'} border-b border-slate-200 flex items-center gap-2 shrink-0`}>
+    <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 select-none">
+      <div className={`${compact ? 'px-2.5 py-3.5 justify-center' : 'px-4 py-3.5 justify-between'} border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 shrink-0`}>
         <div className={`flex items-center ${compact ? '' : 'gap-2.5 min-w-0'}`}>
-          <img src="/cadence-icon.png" alt={t('app_name')} className="w-8 h-8 rounded-lg border border-slate-200 object-cover shrink-0" />
-          {!compact && <div className="min-w-0"><div className="text-sm font-bold text-slate-900 truncate">{t('app_name')}</div><div className="text-[11px] font-mono-tabular text-slate-500">v{appVersion} · {t('win_windows')}</div></div>}
+          <img src="/cadence-icon.png" alt={t('app_name')} className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 object-cover shrink-0" />
+          {!compact && <div className="min-w-0"><div className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{t('app_name')}</div><div className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">v{appVersion} · {t('win_windows')}</div></div>}
         </div>
         {inDrawer ? (
-          <button type="button" onClick={() => setMobileNavOpen(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer" aria-label={t('win_close_nav')}><X className="w-4 h-4" /></button>
+          <button type="button" onClick={() => setMobileNavOpen(false)} className="p-1.5 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" aria-label={t('win_close_nav')}><X className="w-4 h-4" /></button>
         ) : !compact && (
-          <button type="button" onClick={toggleSidebarCollapsed} title={t('win_collapse_sidebar')} aria-label={t('win_collapse_sidebar')} className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"><PanelLeftClose className="w-4 h-4" /></button>
+          <button type="button" onClick={toggleSidebarCollapsed} title={t('win_collapse_sidebar')} aria-label={t('win_collapse_sidebar')} className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-400 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"><PanelLeftClose className="w-4 h-4" /></button>
         )}
       </div>
 
       {compact && !inDrawer && (
         <div className="hidden lg:flex justify-center pt-2.5 px-2 shrink-0">
-          <button type="button" onClick={toggleSidebarCollapsed} title={t('win_expand_sidebar')} aria-label={t('win_expand_sidebar')} className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"><PanelLeftOpen className="w-4 h-4" /></button>
+          <button type="button" onClick={toggleSidebarCollapsed} title={t('win_expand_sidebar')} aria-label={t('win_expand_sidebar')} className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"><PanelLeftOpen className="w-4 h-4" /></button>
         </div>
       )}
 
@@ -164,33 +164,35 @@ export function App() {
         {navItems.map((item) => {
           const active = activeTab === item.id;
           return (
-            <button key={item.id} type="button" title={compact ? item.label : undefined} aria-label={compact ? item.label : undefined} onClick={() => { setActiveTab(item.id); setMobileNavOpen(false); }} className={`relative w-full flex items-center ${compact ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2'} rounded-lg text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.985] cursor-pointer ${active ? 'bg-blue-50/90 text-blue-700 border border-blue-200/90 shadow-[0_1px_2px_rgba(37,99,235,0.06)]' : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900 border border-transparent'}`}>
+            <button key={item.id} type="button" title={compact ? item.label : undefined} aria-label={compact ? item.label : undefined} onClick={() => { setActiveTab(item.id); setMobileNavOpen(false); }} className={`relative w-full flex items-center ${compact ? 'justify-center px-2 py-2.5' : 'justify-between gap-2 px-3 py-2'} rounded-lg text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.985] cursor-pointer ${active ? 'bg-blue-50/90 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/90 dark:border-blue-800/80 shadow-[0_1px_2px_rgba(37,99,235,0.06)]' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white border border-transparent'}`}>
               <span className={`flex items-center ${compact ? 'justify-center' : 'gap-2.5 min-w-0'}`}>{item.icon}{!compact && <span className="truncate">{item.label}</span>}</span>
-              {item.badge !== undefined && (compact ? <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-blue-600 text-white font-mono-tabular text-[10px] leading-4 text-center">{item.badge > 99 ? '99+' : item.badge}</span> : <span className={`font-mono-tabular text-[11px] px-1.5 py-0.5 rounded-md transition-colors ${active ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-700'}`}>{item.badge}</span>)}
+              {item.badge !== undefined && (compact ? <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-blue-600 text-white font-mono-tabular text-[10px] leading-4 text-center">{item.badge > 99 ? '99+' : item.badge}</span> : <span className={`font-mono-tabular text-[11px] px-1.5 py-0.5 rounded-md transition-colors ${active ? 'bg-blue-600 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200'}`}>{item.badge}</span>)}
             </button>
           );
         })}
       </nav>
 
-      <div className="p-2.5 border-t border-slate-200 space-y-2 shrink-0">
+      <div className="p-2.5 border-t border-slate-200 dark:border-slate-800 space-y-2 shrink-0">
         {updateResult?.updateAvailable && (compact ? (
-          <button type="button" onClick={() => setUpdateDialogOpen(true)} title={t('win_update_badge_format', updateResult.latest.versionName)} aria-label={t('win_update_badge_format', updateResult.latest.versionName)} className="w-full flex items-center justify-center p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 cursor-pointer"><Download className="w-4 h-4" /></button>
+          <button type="button" onClick={() => setUpdateDialogOpen(true)} title={t('win_update_badge_format', updateResult.latest.versionName)} aria-label={t('win_update_badge_format', updateResult.latest.versionName)} className="w-full flex items-center justify-center p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/80 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 cursor-pointer"><Download className="w-4 h-4" /></button>
         ) : (
-          <button type="button" onClick={() => setUpdateDialogOpen(true)} className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold cursor-pointer hover:bg-emerald-100">
+          <button type="button" onClick={() => setUpdateDialogOpen(true)} className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/80 text-emerald-800 dark:text-emerald-200 text-xs font-semibold cursor-pointer hover:bg-emerald-100 dark:hover:bg-emerald-900/60">
             <span className="flex items-center gap-1.5 truncate"><Download className="w-3.5 h-3.5 shrink-0" /><span className="truncate">{t('win_update_badge_format', updateResult.latest.versionName)}</span></span>
             <span className="whitespace-nowrap shrink-0">{t('win_view')}</span>
           </button>
         ))}
 
         {!compact && (
-          <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-bold text-slate-900 truncate">{data.profile.displayName}</div>
+              <div className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">{data.profile.displayName}</div>
               <StatusChip label={isManager ? t('role_manager') : t('role_staff')} tone={isManager ? 'violet' : 'neutral'} />
             </div>
-            <div className="text-[11px] text-slate-500 truncate mt-0.5">{data.profile.department}</div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">{data.profile.department}</div>
           </div>
         )}
+
+        <ThemeSelector variant={compact ? 'icon' : 'compact'} className="w-full" />
 
         <div className={compact ? 'space-y-1.5' : 'grid grid-cols-2 gap-2'}>
           <SupportLink compact={compact} className={`w-full ${compact ? 'justify-center' : 'justify-between gap-2'}`} />
@@ -198,8 +200,8 @@ export function App() {
         </div>
 
         <div className={compact ? 'space-y-1.5' : 'grid grid-cols-2 gap-2'}>
-          <button type="button" onClick={() => setSettingsOpen(true)} title={compact ? t('win_settings') : undefined} aria-label={t('win_settings')} className="c-btn w-full px-2.5 py-1.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700"><Settings className="w-3.5 h-3.5 shrink-0" />{!compact && <span className="truncate">{t('win_settings')}</span>}</button>
-          <button type="button" onClick={() => actions.signOut()} title={compact ? t('sign_out') : undefined} aria-label={t('sign_out')} className="c-btn w-full px-2.5 py-1.5 border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-700 text-slate-700"><LogOut className="w-3.5 h-3.5 shrink-0" />{!compact && <span className="truncate">{t('sign_out')}</span>}</button>
+          <button type="button" onClick={() => setSettingsOpen(true)} title={compact ? t('win_settings') : undefined} aria-label={t('win_settings')} className="c-btn w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"><Settings className="w-3.5 h-3.5 shrink-0" />{!compact && <span className="truncate">{t('win_settings')}</span>}</button>
+          <button type="button" onClick={() => actions.signOut()} title={compact ? t('sign_out') : undefined} aria-label={t('sign_out')} className="c-btn w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/60 hover:text-rose-700 dark:hover:text-rose-300 text-slate-700 dark:text-slate-200"><LogOut className="w-3.5 h-3.5 shrink-0" />{!compact && <span className="truncate">{t('sign_out')}</span>}</button>
         </div>
       </div>
     </div>
@@ -211,31 +213,32 @@ export function App() {
       <aside className={`hidden lg:block shrink-0 sticky top-0 h-dvh transition-[width] duration-200 ease-out ${sidebarCollapsed ? 'w-[68px]' : 'w-60 xl:w-64'}`}>{renderSidebar(sidebarCollapsed)}</aside>
       {mobileNavOpen && (
         <div className="fixed inset-0 z-40 md:hidden flex" onMouseDown={(e) => { if (e.target === e.currentTarget) setMobileNavOpen(false); }}>
-          <div className="cadence-backdrop-in fixed inset-0 bg-slate-900/40 backdrop-blur-[1px]" />
+          <div className="cadence-backdrop-in fixed inset-0 bg-slate-900/40 dark:bg-slate-950/75 backdrop-blur-[1px]" />
           <div className="cadence-drawer-enter relative z-10 w-64 max-w-[82vw] h-full">{renderSidebar(false, true)}</div>
         </div>
       )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="md:hidden sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/90 px-3.5 py-2.5 flex items-center justify-between gap-2.5">
-          <button type="button" onClick={() => setMobileNavOpen(true)} className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer shrink-0" aria-label={t('win_open_nav')}><Menu className="w-4 h-4" /></button>
+        <header className="md:hidden sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/90 dark:border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+          <button type="button" onClick={() => setMobileNavOpen(true)} className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0" aria-label={t('win_open_nav')}><Menu className="w-4 h-4" /></button>
           <div className="flex items-center gap-2 min-w-0">
-            <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
-            <span className="text-sm font-bold text-slate-900 truncate">{navItems.find((i) => i.id === activeTab)?.label ?? t('app_name')}</span>
+            <Calendar className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+            <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">{navItems.find((i) => i.id === activeTab)?.label ?? t('app_name')}</span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
+            <ThemeSelector variant="icon" />
             <SupportLink iconOnly />
             <GitHubLink iconOnly />
-            <button type="button" onClick={() => setSettingsOpen(true)} className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer shrink-0" aria-label={t('win_settings')}><Settings className="w-4 h-4" /></button>
+            <button type="button" onClick={() => setSettingsOpen(true)} className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0" aria-label={t('win_settings')}><Settings className="w-4 h-4" /></button>
           </div>
         </header>
 
         <main className="flex-1 min-w-0 @container w-full max-w-[1600px] mx-auto px-3.5 sm:px-5 lg:px-7 py-4 sm:py-6 space-y-5">
-          {data.streamError && <div className="cadence-page-enter p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /><span>{data.streamError}</span></div>}
+          {data.streamError && <div className="cadence-page-enter p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/80 text-xs text-rose-800 dark:text-rose-200 flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" /><span>{data.streamError}</span></div>}
           {feedbackMsg && (
-            <div className="cadence-page-enter p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-900 flex items-center justify-between gap-3 shadow-xs">
-              <div className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /><span>{feedbackMsg}</span></div>
-              <button type="button" onClick={() => showFeedback('')} className="text-emerald-700 hover:text-emerald-950 font-semibold cursor-pointer whitespace-nowrap shrink-0">{t('win_dismiss')}</button>
+            <div className="cadence-page-enter p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/80 text-xs font-medium text-emerald-900 dark:text-emerald-200 flex items-center justify-between gap-3 shadow-xs">
+              <div className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" /><span>{feedbackMsg}</span></div>
+              <button type="button" onClick={() => showFeedback('')} className="text-emerald-700 dark:text-emerald-300 hover:text-emerald-950 dark:hover:text-white font-semibold cursor-pointer whitespace-nowrap shrink-0">{t('win_dismiss')}</button>
             </div>
           )}
 

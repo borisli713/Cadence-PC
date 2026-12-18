@@ -660,5 +660,12 @@
   "win_auth_popup_closed": "La fenêtre de connexion Google a été fermée.",
   "win_auth_popup_blocked": "Fenêtre bloquée. Autorisez les popups ou utilisez votre e-mail.",
   "win_auth_generic_fail": "Échec de l'authentification. Veuillez réessayer.",
-  "win_support": "Assistance"
+  "win_support": "Assistance",
+  "theme_label": "Thème",
+  "theme_subtitle": "Choisissez Clair, Sombre ou suivez automatiquement le thème du système.",
+  "theme_system": "Système",
+  "theme_light": "Clair",
+  "theme_dark": "Sombre",
+  "theme_system_active_light": "Auto · Mode clair détecté",
+  "theme_system_active_dark": "Auto · Mode sombre détecté"
 }

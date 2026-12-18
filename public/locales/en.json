@@ -660,5 +660,12 @@
   "win_auth_popup_closed": "Google sign-in popup was closed before completing.",
   "win_auth_popup_blocked": "Popup was blocked. Please allow popups or sign in with email & password.",
   "win_auth_generic_fail": "Authentication failed. Please try again.",
-  "win_support": "Support"
+  "win_support": "Support",
+  "theme_label": "Theme",
+  "theme_subtitle": "Choose Light, Dark, or follow your computer theme automatically.",
+  "theme_system": "System",
+  "theme_light": "Light",
+  "theme_dark": "Dark",
+  "theme_system_active_light": "Auto · Light detected",
+  "theme_system_active_dark": "Auto · Dark detected"
 }

@@ -660,5 +660,12 @@
   "win_auth_popup_closed": "Cửa sổ đăng nhập Google đã đóng trước khi hoàn tất.",
   "win_auth_popup_blocked": "Cửa sổ bật lên bị chặn. Vui lòng cho phép hoặc đăng nhập bằng email.",
   "win_auth_generic_fail": "Xác thực thất bại. Vui lòng thử lại.",
-  "win_support": "Hỗ trợ"
+  "win_support": "Hỗ trợ",
+  "theme_label": "Giao diện",
+  "theme_subtitle": "Chọn Sáng, Tối hoặc tự động theo giao diện hệ thống máy tính.",
+  "theme_system": "Hệ thống",
+  "theme_light": "Sáng",
+  "theme_dark": "Tối",
+  "theme_system_active_light": "Tự động · Đã nhận diện Sáng",
+  "theme_system_active_dark": "Tự động · Đã nhận diện Tối"
 }

@@ -660,5 +660,12 @@
   "win_auth_popup_closed": "หน้าต่างลงชื่อเข้าใช้ Google ถูกปิดก่อนเสร็จสิ้น",
   "win_auth_popup_blocked": "ป๊อปอัปถูกบล็อก โปรดอนุญาตหรือลงชื่อเข้าใช้ด้วยอีเมลและรหัสผ่าน",
   "win_auth_generic_fail": "การยืนยันตัวตนล้มเหลว โปรดลองอีกครั้ง",
-  "win_support": "ฝ่ายสนับสนุน"
+  "win_support": "ฝ่ายสนับสนุน",
+  "theme_label": "ธีม",
+  "theme_subtitle": "เลือกโหมดสว่าง มืด หรือตรวจจับตามธีมของคอมพิวเตอร์โดยอัตโนมัติ",
+  "theme_system": "ระบบ",
+  "theme_light": "สว่าง",
+  "theme_dark": "มืด",
+  "theme_system_active_light": "อัตโนมัติ · ตรวจพบโหมดสว่าง",
+  "theme_system_active_dark": "อัตโนมัติ · ตรวจพบโหมดมืด"
 }

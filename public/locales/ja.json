@@ -660,5 +660,12 @@
   "win_auth_popup_closed": "Google サインインポップアップが途中で閉じられました。",
   "win_auth_popup_blocked": "ポップアップがブロックされました。許可するかメールとパスワードでログインしてください。",
   "win_auth_generic_fail": "認証に失敗しました。もう一度お試しください。",
-  "win_support": "サポート"
+  "win_support": "サポート",
+  "theme_label": "テーマ",
+  "theme_subtitle": "ライト、ダーク、またはPCのシステムテーマに自動追従を選択します。",
+  "theme_system": "システム",
+  "theme_light": "ライト",
+  "theme_dark": "ダーク",
+  "theme_system_active_light": "自動 · ライトモード検出",
+  "theme_system_active_dark": "自動 · ダークモード検出"
 }

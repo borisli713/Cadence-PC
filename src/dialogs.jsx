@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Globe,
   LogOut,
+  Palette,
   RefreshCw,
   Save,
   Trash2,
@@ -31,10 +32,12 @@ import {
 } from './utils';
 import { isTauriDesktop, openExternalUrl, tryInvoke } from './bridge';
 import { useI18n } from './i18nStore';
-import { ModalShell, PlatformLinks, ShiftStatusChip, StatusChip, SupportLink } from './ui';
+import { useTheme } from './themeStore';
+import { ModalShell, PlatformLinks, ShiftStatusChip, StatusChip, SupportLink, ThemeSelector } from './ui';
 
 export function ProfileSettingsDialog({ open, profile, appVersion, updateResult, checkingUpdate, onClose, onSavePreferences, onCheckForUpdates, onOpenUpdateDialog, onSignOut }) {
   const { preference, languages, setLanguagePreference, t } = useI18n();
+  const { themePreference, resolvedTheme } = useTheme();
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [department, setDepartment] = useState(profile.department);
   const [weeklyTarget, setWeeklyTarget] = useState(String(profile.weeklyHoursTarget));
@@ -77,7 +80,7 @@ export function ProfileSettingsDialog({ open, profile, appVersion, updateResult,
       subtitle={t('email_role_format', profile.email, profile.role === 'manager' ? t('role_manager') : t('role_staff'))}
       footer={
         <div className="w-full flex flex-wrap items-center justify-between gap-2">
-          <button type="button" onClick={() => onSignOut()} className="c-btn px-3 py-2 text-rose-700 hover:bg-rose-50"><LogOut className="w-3.5 h-3.5 shrink-0" /><span>{t('sign_out')}</span></button>
+          <button type="button" onClick={() => onSignOut()} className="c-btn px-3 py-2 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60"><LogOut className="w-3.5 h-3.5 shrink-0" /><span>{t('sign_out')}</span></button>
           <div className="flex items-center gap-2">
             <button type="button" onClick={onClose} className="c-btn c-btn-s">{t('cancel')}</button>
             <button type="submit" form="profile-settings-form" disabled={saving} className="c-btn c-btn-p"><Save className="w-3.5 h-3.5 shrink-0" /><span>{saving ? t('win_saving') : t('save')}</span></button>
@@ -91,7 +94,7 @@ export function ProfileSettingsDialog({ open, profile, appVersion, updateResult,
           <div>
             <label className="c-lbl">{t('display_name_label')}</label>
             <div className="relative">
-              <UserIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <UserIcon className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input type="text" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={80} required className="c-in pl-9" />
             </div>
           </div>
@@ -99,42 +102,53 @@ export function ProfileSettingsDialog({ open, profile, appVersion, updateResult,
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-end">
           <div><label className="c-lbl">{t('weekly_hours_target_label')}</label><input type="number" min={1} max={80} value={weeklyTarget} onChange={(e) => setWeeklyTarget(e.target.value)} className="c-in font-mono-tabular" /></div>
-          <label className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-200 bg-slate-50 cursor-pointer">
-            <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800"><Bell className="w-4 h-4 text-blue-600 shrink-0" /><span>{t('enable_push_alerts')}</span></span>
+          <label className="flex items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 cursor-pointer">
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200"><Bell className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" /><span>{t('enable_push_alerts')}</span></span>
             <input type="checkbox" checked={pushEnabled} onChange={(e) => setPushEnabled(e.target.checked)} className="w-4 h-4 rounded accent-blue-600 cursor-pointer" />
           </label>
         </div>
-        <div className="pt-4 border-t border-slate-200/80 space-y-2">
+        <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
           <div>
-            <label htmlFor="cadence-lang-select" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900"><Globe className="w-3.5 h-3.5 text-blue-600 shrink-0" /><span>{t('language_label')}</span></label>
-            <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{t('language_picker_subtitle')}</p>
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100"><Palette className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" /><span>{t('theme_label')}</span></div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+              {themePreference === 'system'
+                ? (resolvedTheme === 'dark' ? t('theme_system_active_dark') : t('theme_system_active_light'))
+                : t('theme_subtitle')}
+            </p>
           </div>
-          <select id="cadence-lang-select" value={preference} onChange={(e) => void setLanguagePreference(e.target.value)} className="c-in py-2 text-xs font-semibold text-slate-800 cursor-pointer">
+          <ThemeSelector variant="segmented" />
+        </div>
+        <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
+          <div>
+            <label htmlFor="cadence-lang-select" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100"><Globe className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" /><span>{t('language_label')}</span></label>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">{t('language_picker_subtitle')}</p>
+          </div>
+          <select id="cadence-lang-select" value={preference} onChange={(e) => void setLanguagePreference(e.target.value)} className="c-in py-2 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
             {languages.map((opt) => <option key={opt.code} value={opt.code}>{opt.code === 'system' ? t(opt.labelKey) : opt.nativeLabel === t(opt.labelKey) ? opt.nativeLabel : `${opt.nativeLabel} — ${t(opt.labelKey)}`}</option>)}
           </select>
         </div>
-        <div className="pt-4 border-t border-slate-200/80 space-y-2.5">
+        <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="text-xs font-bold text-slate-900">{t('win_current_win_ver')}</div>
-              <div className="text-xs text-slate-500 mt-0.5 font-mono-tabular">v{appVersion} · {isTauriDesktop() ? t('win_windows_rust_desktop') : t('win_web_workspace_preview')}</div>
+              <div className="text-xs font-bold text-slate-900 dark:text-slate-100">{t('win_current_win_ver')}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono-tabular">v{appVersion} · {isTauriDesktop() ? t('win_windows_rust_desktop') : t('win_web_workspace_preview')}</div>
             </div>
             {updateResult?.updateAvailable ? <StatusChip label={t('win_version_avail_chip', updateResult.latest.versionName)} tone="success" /> : <StatusChip label={t('win_up_to_date')} tone="neutral" />}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" disabled={checkingUpdate} onClick={() => onCheckForUpdates()} className="c-btn c-btn-s py-1.5 rounded-md bg-white hover:bg-slate-100">
+            <button type="button" disabled={checkingUpdate} onClick={() => onCheckForUpdates()} className="c-btn c-btn-s py-1.5 rounded-md bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700">
               <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${checkingUpdate ? 'animate-spin' : ''}`} /><span>{checkingUpdate ? t('checking_for_updates') : t('check_for_updates')}</span>
             </button>
-            <SupportLink className="rounded-md border-slate-300" />
+            <SupportLink className="rounded-md border-slate-300 dark:border-slate-700" />
             {updateResult?.updateAvailable && (
               <button type="button" onClick={() => { onClose(); onOpenUpdateDialog(); }} className="c-btn c-btn-ok"><Download className="w-3.5 h-3.5 shrink-0" /><span>{t('win_view_release_format', updateResult.latest.versionName)}</span></button>
             )}
           </div>
         </div>
-        <div className="pt-4 border-t border-slate-200/80 space-y-2.5">
+        <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
           <div>
-            <div className="text-xs font-bold text-slate-900">{t('platforms_section_title')}</div>
-            <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{t('platforms_section_subtitle')}</p>
+            <div className="text-xs font-bold text-slate-900 dark:text-slate-100">{t('platforms_section_title')}</div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">{t('platforms_section_subtitle')}</p>
           </div>
           <PlatformLinks variant="cards" />
         </div>
@@ -164,17 +178,17 @@ export function AppUpdateDialog({ open, updateResult, onClose }) {
       }
     >
       <div className="space-y-3">
-        <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-          <span className="text-slate-600">{t('win_current_win_ver')}</span>
-          <span className="font-mono-tabular font-semibold text-slate-900">v{currentVersion}</span>
+        <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs">
+          <span className="text-slate-600 dark:text-slate-300">{t('win_current_win_ver')}</span>
+          <span className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100">v{currentVersion}</span>
         </div>
-        <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-          <span className="text-slate-600">{t('win_latest_win_rel')}</span>
-          <span className="font-mono-tabular font-semibold text-blue-700">v{latest.versionName}</span>
+        <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs">
+          <span className="text-slate-600 dark:text-slate-300">{t('win_latest_win_rel')}</span>
+          <span className="font-mono-tabular font-semibold text-blue-700 dark:text-blue-400">v{latest.versionName}</span>
         </div>
         <div>
-          <div className="text-xs font-semibold text-slate-700 mb-1.5">{t('win_release_notes')}</div>
-          <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-700 whitespace-pre-wrap max-h-48 overflow-y-auto leading-relaxed">{latest.releaseNotes || t('win_release_notes_fallback')}</div>
+          <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('win_release_notes')}</div>
+          <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap max-h-48 overflow-y-auto leading-relaxed">{latest.releaseNotes || t('win_release_notes_fallback')}</div>
         </div>
       </div>
     </ModalShell>
@@ -197,15 +211,15 @@ export function ShiftDetailDialog({ shift, isManager, currentUid, onClose, onReq
         <div className="w-full flex flex-wrap items-center justify-between gap-2">
           <div>
             {isManager && (
-              <button type="button" disabled={deleting} onClick={async () => { setDeleting(true); try { await onDeleteShift(shift.id); onClose(); } finally { setDeleting(false); } }} className="c-btn px-3 py-2 text-rose-700 hover:bg-rose-50">
+              <button type="button" disabled={deleting} onClick={async () => { setDeleting(true); try { await onDeleteShift(shift.id); onClose(); } finally { setDeleting(false); } }} className="c-btn px-3 py-2 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60">
                 <Trash2 className="w-3.5 h-3.5 shrink-0" /><span>{deleting ? t('win_deleting') : t('btn_delete')}</span>
               </button>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => openGoogleCalendarForShift(shift)} className="c-btn c-btn-s"><CalendarPlus className="w-3.5 h-3.5 text-blue-600 shrink-0" /><span>{t('btn_google_calendar')}</span></button>
+            <button type="button" onClick={() => openGoogleCalendarForShift(shift)} className="c-btn c-btn-s"><CalendarPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" /><span>{t('btn_google_calendar')}</span></button>
             {canStaffRequest && (
-              <button type="button" onClick={() => { onClose(); onRequestChange(shift); }} className="c-btn px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white"><Clock className="w-3.5 h-3.5 shrink-0" /><span>{shift.status === ShiftStatus.OPEN ? t('btn_claim_open_shift') : t('btn_request_change_swap')}</span></button>
+              <button type="button" onClick={() => { onClose(); onRequestChange(shift); }} className="c-btn px-3 py-2 bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900"><Clock className="w-3.5 h-3.5 shrink-0" /><span>{shift.status === ShiftStatus.OPEN ? t('btn_claim_open_shift') : t('btn_request_change_swap')}</span></button>
             )}
             {isManager && (
               <button type="button" onClick={() => { onClose(); onEditShift(shift); }} className="c-btn c-btn-p"><Edit3 className="w-3.5 h-3.5 shrink-0" /><span>{t('btn_edit')}</span></button>
@@ -215,14 +229,14 @@ export function ShiftDetailDialog({ shift, isManager, currentUid, onClose, onReq
       }
     >
       <div className="space-y-3">
-        <div className="flex items-center justify-between"><span className="text-xs text-slate-500">{t('win_status_label')}</span><ShiftStatusChip status={shift.status} /></div>
-        <div className="grid grid-cols-2 gap-3 p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-          <div><div className="text-slate-500">{t('assigned_staff_label')}</div><div className="font-semibold text-slate-900 mt-0.5">{shift.assignedName.trim() || t('open_unassigned')}</div></div>
-          <div><div className="text-slate-500">{t('win_duration_label')}</div><div className="font-mono-tabular font-semibold text-slate-900 mt-0.5">{t('duration_hours_format', formatHours(shift.durationHours))}</div></div>
-          <div><div className="text-slate-500">{t('date_label')}</div><div className="font-mono-tabular font-semibold text-slate-900 mt-0.5">{shift.date}</div></div>
-          <div><div className="text-slate-500">{t('win_window_label')}</div><div className="font-mono-tabular font-semibold text-slate-900 mt-0.5">{shift.startTime} – {shift.endTime}</div></div>
+        <div className="flex items-center justify-between"><span className="text-xs text-slate-500 dark:text-slate-400">{t('win_status_label')}</span><ShiftStatusChip status={shift.status} /></div>
+        <div className="grid grid-cols-2 gap-3 p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs">
+          <div><div className="text-slate-500 dark:text-slate-400">{t('assigned_staff_label')}</div><div className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">{shift.assignedName.trim() || t('open_unassigned')}</div></div>
+          <div><div className="text-slate-500 dark:text-slate-400">{t('win_duration_label')}</div><div className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100 mt-0.5">{t('duration_hours_format', formatHours(shift.durationHours))}</div></div>
+          <div><div className="text-slate-500 dark:text-slate-400">{t('date_label')}</div><div className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100 mt-0.5">{shift.date}</div></div>
+          <div><div className="text-slate-500 dark:text-slate-400">{t('win_window_label')}</div><div className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100 mt-0.5">{shift.startTime} – {shift.endTime}</div></div>
         </div>
-        {shift.fairnessNote && <div className="p-3 rounded-lg bg-blue-50/70 border border-blue-200 text-xs text-blue-900">{t('fairness_note_format', shift.fairnessNote)}</div>}
+        {shift.fairnessNote && <div className="p-3 rounded-lg bg-blue-50/70 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/80 text-xs text-blue-900 dark:text-blue-200">{t('fairness_note_format', shift.fairnessNote)}</div>}
       </div>
     </ModalShell>
   );
@@ -306,31 +320,31 @@ export function AddShiftDialog({ open, defaultDate, staffDirectory, onClose, onC
           <div><label className="c-lbl">{t('start_label')}</label><input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required className="c-in font-mono-tabular" /></div>
           <div><label className="c-lbl">{t('end_label')}</label><input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required className="c-in font-mono-tabular" /></div>
         </div>
-        <label className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50 cursor-pointer">
-          <span className="text-xs font-semibold text-slate-800">{t('leave_open_blank')}</span>
+        <label className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 cursor-pointer">
+          <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">{t('leave_open_blank')}</span>
           <input type="checkbox" checked={leaveOpen} onChange={(e) => setLeaveOpen(e.target.checked)} className="w-4 h-4 accent-blue-600 cursor-pointer" />
         </label>
         <div>
           <div className="flex items-center justify-between mb-1.5 gap-2">
-            <span className="text-xs font-semibold text-slate-700">{t('candidate_staff_count', selectedCandidateUids.length)}</span>
-            <span className="text-[11px] text-slate-500">{t('win_select_2_plus_hint')}</span>
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('candidate_staff_count', selectedCandidateUids.length)}</span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">{t('win_select_2_plus_hint')}</span>
           </div>
-          <div className="max-h-40 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100">
+          <div className="max-h-40 overflow-y-auto cadence-scroll border border-slate-200 dark:border-slate-700 rounded-lg divide-y divide-slate-100 dark:divide-slate-800">
             {staffDirectory.map((m) => (
-              <label key={m.uid} className="flex items-center justify-between px-3 py-2 hover:bg-slate-50 cursor-pointer text-xs">
+              <label key={m.uid} className="flex items-center justify-between px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer text-xs">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <input type="checkbox" checked={selectedCandidateUids.includes(m.uid)} onChange={() => toggleCandidate(m.uid)} className="w-4 h-4 accent-blue-600 cursor-pointer" />
-                  <span className="font-medium text-slate-900 truncate">{m.displayName}</span>
-                  <span className="text-slate-400 truncate">{m.department}</span>
+                  <span className="font-medium text-slate-900 dark:text-slate-100 truncate">{m.displayName}</span>
+                  <span className="text-slate-400 dark:text-slate-500 truncate">{m.department}</span>
                 </div>
-                <span className="font-mono-tabular text-slate-500 shrink-0">{t('win_logged_hours_format', formatHours(m.totalHoursWorked))}</span>
+                <span className="font-mono-tabular text-slate-500 dark:text-slate-400 shrink-0">{t('win_logged_hours_format', formatHours(m.totalHoursWorked))}</span>
               </label>
             ))}
           </div>
         </div>
         {!leaveOpen && selectedCandidateUids.length >= 2 && (
-          <label className="flex items-center justify-between p-2.5 rounded-lg border border-amber-200 bg-amber-50 cursor-pointer">
-            <span className="text-xs font-semibold text-amber-900">{t('save_as_overlap_conflict')}</span>
+          <label className="flex items-center justify-between p-2.5 rounded-lg border border-amber-200 dark:border-amber-800/80 bg-amber-50 dark:bg-amber-950/50 cursor-pointer">
+            <span className="text-xs font-semibold text-amber-900 dark:text-amber-200">{t('save_as_overlap_conflict')}</span>
             <input type="checkbox" checked={markAsOverlap} onChange={(e) => setMarkAsOverlap(e.target.checked)} className="w-4 h-4 accent-amber-600 cursor-pointer" />
           </label>
         )}
@@ -514,7 +528,7 @@ export function RequestChangeDialog({ open, preselectedShift, shifts, staffDirec
 
   return (
     <ModalShell open={open} onClose={onClose} title={t('dialog_request_change')} subtitle={t('win_req_change_subtitle')} footer={<><button type="button" onClick={onClose} className="c-btn c-btn-s">{t('cancel')}</button><button type="submit" form="request-change-form" disabled={saving || !selectedShift} className="c-btn c-btn-p">{saving ? t('win_submitting') : t('submit_request')}</button></>}>
-      {eligibleShifts.length === 0 ? <p className="text-xs text-slate-600 py-2">{t('win_no_eligible_shifts')}</p> : (
+      {eligibleShifts.length === 0 ? <p className="text-xs text-slate-600 dark:text-slate-300 py-2">{t('win_no_eligible_shifts')}</p> : (
         <form id="request-change-form" onSubmit={handleSubmit} className="space-y-3.5">
           {errorMsg && <div className="c-err">{errorMsg}</div>}
           <div>
@@ -524,10 +538,10 @@ export function RequestChangeDialog({ open, preselectedShift, shifts, staffDirec
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">{t('win_req_type_label')}</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{t('win_req_type_label')}</label>
             <div className="flex flex-wrap gap-2">
               {availableTypes.map((opt) => (
-                <button key={opt} type="button" onClick={() => setChangeType(opt)} className={`c-btn px-3 py-1.5 border ${changeType === opt ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'}`}>{t(`change_type_${opt}`)}</button>
+                <button key={opt} type="button" onClick={() => setChangeType(opt)} className={`c-btn px-3 py-1.5 border ${changeType === opt ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>{t(`change_type_${opt}`)}</button>
               ))}
             </div>
           </div>
@@ -607,19 +621,19 @@ export function SubmitAvailabilityDialog({ open, defaultDepartment, onClose, onS
       <form id="availability-form" onSubmit={handleSubmit} className="space-y-3.5">
         {errorMsg && <div className="c-err">{errorMsg}</div>}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-slate-700">{t('win_select_avail_days')}</span>
+          <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{t('win_select_avail_days')}</span>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setSelectedDates(weekDays.filter((d) => d.isWeekday).map((d) => d.iso))} className="c-btn px-2.5 py-1 rounded-md border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] text-slate-700">{t('next_mon_fri')}</button>
-            <button type="button" onClick={() => setSelectedDates(weekDays.map((d) => d.iso))} className="c-btn px-2.5 py-1 rounded-md border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] text-slate-700">{t('next_7_days')}</button>
+            <button type="button" onClick={() => setSelectedDates(weekDays.filter((d) => d.isWeekday).map((d) => d.iso))} className="c-btn px-2.5 py-1 rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] text-slate-700 dark:text-slate-200">{t('next_mon_fri')}</button>
+            <button type="button" onClick={() => setSelectedDates(weekDays.map((d) => d.iso))} className="c-btn px-2.5 py-1 rounded-md border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] text-slate-700 dark:text-slate-200">{t('next_7_days')}</button>
           </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {weekDays.map((day) => {
             const active = selectedDates.includes(day.iso);
             return (
-              <button key={day.iso} type="button" onClick={() => toggleDate(day.iso)} className={`p-2 rounded-lg border text-left transition-colors cursor-pointer ${active ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
+              <button key={day.iso} type="button" onClick={() => toggleDate(day.iso)} className={`p-2 rounded-lg border text-left transition-colors cursor-pointer ${active ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
                 <div className="text-xs font-semibold truncate">{day.label}</div>
-                <div className={`text-[11px] font-mono-tabular ${active ? 'text-blue-100' : 'text-slate-400'}`}>{day.iso}</div>
+                <div className={`text-[11px] font-mono-tabular ${active ? 'text-blue-100' : 'text-slate-400 dark:text-slate-500'}`}>{day.iso}</div>
               </button>
             );
           })}
@@ -653,7 +667,7 @@ export function WeekSlotsDialog({ open, slots, onClose, onSaveSlots }) {
       maxWidthClass="max-w-2xl"
       footer={
         <div className="w-full flex items-center justify-between gap-2">
-          <button type="button" onClick={() => setDraft(DEFAULT_WEEK_SLOTS.map((s) => ({ ...s })))} className="c-btn px-3 py-2 text-slate-600 hover:bg-slate-200">{t('win_reset_defaults')}</button>
+          <button type="button" onClick={() => setDraft(DEFAULT_WEEK_SLOTS.map((s) => ({ ...s })))} className="c-btn px-3 py-2 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800">{t('win_reset_defaults')}</button>
           <div className="flex items-center gap-2">
             <button type="button" onClick={onClose} className="c-btn c-btn-s">{t('cancel')}</button>
             <button type="button" onClick={() => { onSaveSlots(draft); onClose(); }} className="c-btn c-btn-p">{t('save_templates')}</button>
@@ -663,14 +677,14 @@ export function WeekSlotsDialog({ open, slots, onClose, onSaveSlots }) {
     >
       <div className="space-y-3">
         {draft.map((slot, idx) => (
-          <div key={slot.id} className="p-3.5 rounded-lg border border-slate-200 bg-slate-50 space-y-2.5">
-            <div className="text-xs font-bold text-slate-900">{t('slot_label_format', slot.label)}</div>
+          <div key={slot.id} className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 space-y-2.5">
+            <div className="text-xs font-bold text-slate-900 dark:text-slate-100">{t('slot_label_format', slot.label)}</div>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-              <div className="sm:col-span-2"><label className="block text-[11px] font-semibold text-slate-600 mb-1">{t('title_label')}</label><input type="text" value={slot.title} onChange={(e) => updateSlot(idx, 'title', e.target.value)} className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-xs text-slate-900" /></div>
-              <div><label className="block text-[11px] font-semibold text-slate-600 mb-1">{t('department_label')}</label><input type="text" value={slot.department} onChange={(e) => updateSlot(idx, 'department', e.target.value)} className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-xs text-slate-900" /></div>
+              <div className="sm:col-span-2"><label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">{t('title_label')}</label><input type="text" value={slot.title} onChange={(e) => updateSlot(idx, 'title', e.target.value)} className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100" /></div>
+              <div><label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">{t('department_label')}</label><input type="text" value={slot.department} onChange={(e) => updateSlot(idx, 'department', e.target.value)} className="w-full px-2.5 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100" /></div>
               <div className="grid grid-cols-2 gap-1.5">
-                <div><label className="block text-[11px] font-semibold text-slate-600 mb-1">{t('start_label')}</label><input type="time" value={slot.startTime} onChange={(e) => updateSlot(idx, 'startTime', e.target.value)} className="w-full px-2 py-1.5 rounded-md border border-slate-300 bg-white font-mono-tabular text-xs text-slate-900" /></div>
-                <div><label className="block text-[11px] font-semibold text-slate-600 mb-1">{t('end_label')}</label><input type="time" value={slot.endTime} onChange={(e) => updateSlot(idx, 'endTime', e.target.value)} className="w-full px-2 py-1.5 rounded-md border border-slate-300 bg-white font-mono-tabular text-xs text-slate-900" /></div>
+                <div><label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">{t('start_label')}</label><input type="time" value={slot.startTime} onChange={(e) => updateSlot(idx, 'startTime', e.target.value)} className="w-full px-2 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono-tabular text-xs text-slate-900 dark:text-slate-100" /></div>
+                <div><label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">{t('end_label')}</label><input type="time" value={slot.endTime} onChange={(e) => updateSlot(idx, 'endTime', e.target.value)} className="w-full px-2 py-1.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono-tabular text-xs text-slate-900 dark:text-slate-100" /></div>
               </div>
             </div>
           </div>

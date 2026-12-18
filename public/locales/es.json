@@ -660,5 +660,12 @@
   "win_auth_popup_closed": "Se cerró la ventana de Google antes de finalizar.",
   "win_auth_popup_blocked": "Ventana bloqueada. Permite popups o usa correo y contraseña.",
   "win_auth_generic_fail": "Error de autenticación. Inténtalo de nuevo.",
-  "win_support": "Soporte"
+  "win_support": "Soporte",
+  "theme_label": "Tema",
+  "theme_subtitle": "Elige Claro, Oscuro o sigue automáticamente el tema de tu equipo.",
+  "theme_system": "Sistema",
+  "theme_light": "Claro",
+  "theme_dark": "Oscuro",
+  "theme_system_active_light": "Auto · Modo claro detectado",
+  "theme_system_active_dark": "Auto · Modo oscuro detectado"
 }

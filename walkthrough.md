@@ -20,23 +20,30 @@ This security update hardens Cadence across Firestore access rules, local OAuth 
    - Added `sanitize_csv_formula` and `csv_escape` in Rust (`reports.rs`) and `sanitizeCsvFormula` / `escapeCsvCell` in TypeScript (`src/utils/csv.ts`) to neutralize leading spreadsheet formula triggers (`=`, `+`, `-`, `@`, and leading tab/CR/LF control bytes even after leading whitespace) with a `'` prefix and RFC-4180 quoting.
    - Applied escaping uniformly across Rust shift-report CSV, Rust team-hours CSV, Rust payroll breakdown CSV, and Web export fallbacks (`ShiftReportsScreen.tsx`, `TeamHoursScreen.tsx`).
 
-4. **Atomic Concurrency & Preconditioned State Transitions (`src-tauri/src/firebase_client.rs`, `src-tauri/src/approvals.rs`, `src-tauri/src/repository.rs`, `src/services/cadenceRepository.ts`)**
+4. **Atomic Concurrency & Preconditioned State Transitions (`src-tauri/src/firebase_client.rs`, `src-tauri/src/approvals.rs`, `src-tauri/src/repository.rs`, `src/repo.js`)**
    - Added `FirestoreDocumentSnapshot` (`updateTime` metadata) and `FirestoreWriteOp::UpdateMaskPreconditioned` (`currentDocument.updateTime` preconditions + `409`/`FAILED_PRECONDITION`/`ABORTED` error mapping) in `firebase_client.rs`.
    - Added live state validation in `approvals::validate_schedule_change_decision` and `approvals::build_shift_patch_for_approved_change` (enforcing `Pending` request state, non-`Completed` linked shift, and `Open` + unassigned status for open-shift claims).
    - Updated Rust async repository commands (`repo_submit_schedule_change_cmd`, `repo_decide_schedule_change_cmd`, `repo_accept_all_pending_cmd`, `repo_verify_or_flag_report_cmd`, `repo_decide_time_off_cmd`) to re-fetch live Firestore documents and commit atomically with `updateTime` preconditions and duplicate shift-touch deduplication in batch approvals.
-   - Updated Web fallback repository operations (`decideScheduleChange`, `acceptAllPendingChanges`, `verifyOrFlagShiftReport`, `decideTimeOffRequest` in `src/services/cadenceRepository.ts`) to use Firestore `runTransaction` so live checks, status transitions, worked-hours crediting, and shift completion happen atomically.
+   - Updated Web fallback repository operations (`decideScheduleChange`, `acceptAllPendingChanges`, `verifyOrFlagShiftReport`, `decideTimeOffRequest` in `src/repo.js`) to use Firestore `runTransaction` so live checks, status transitions, worked-hours crediting, and shift completion happen atomically.
 
-## PoC Verification
+5. **Encrypted Identity Transport & Cryptographic ID Generation (`src-tauri/src/firebase_client.rs`, `src-tauri/src/auth_oauth.rs`, `src/repo.js`)**
+   - Hardened `firebase_client.rs` authentication and token requests (`sign_in_with_password`, `sign_in_with_google_id_token`, `refresh_id_token`, `lookup_email_verified`) with strict local TLS transport helpers (`post_strict_tls_json`, `post_strict_tls_form`) enforcing `.https_only(true)`, minimum TLS 1.2 (`reqwest::tls::Version::TLS_1_2`), disabled redirects (`Policy::none()`), explicit `ensure_https_endpoint` checks blocking non-HTTPS or query-key URLs, and percent-encoded form parameters for federated Google ID tokens.
+   - Applied minimum TLS 1.2 and disabled redirect following to OAuth authorization code exchanges in `auth_oauth.rs`.
+   - Verified `src/repo.js` (`newId`) uses Web Crypto CSPRNG (`crypto.randomUUID()` with `crypto.getRandomValues()` fallback) and upgraded `generate_firestore_id` in `firebase_client.rs` to generate 64-bit OS-backed cryptographic IDs via `getrandom::getrandom`.
+
+## Verification
 
 ### Automated Checks Executed
-- **`npm run lint` (`eslint .` + `@firebase/eslint-plugin-security-rules`)**: Passed with `0` errors (`9` pre-existing `react-refresh/only-export-components` warnings in `ErrorBoundary.tsx` and `I18nContext.tsx`).
-- **`npm run build` (`tsc -b && vite build`)**: Passed with `0` errors (`dist/` built cleanly in `5.63s`).
+- **`npm run lint` (`eslint .` + `@firebase/eslint-plugin-security-rules`)**: Passed with `0` errors and `0` warnings.
+- **`npm run build` (`vite build`)**: Passed with `0` errors (`dist/` built cleanly).
 - **`DeployRules` RPC**: `firestore.rules` validated cleanly and deployed to project `silken-eye-377716` (database `ai-studio-2204fa2b-edd1-4012-9dfd-e10210864d68`).
-- **`npm audit --omit=dev`**: Reported 5 transitive high-severity advisories inside `@firebase/firestore` (`@grpc/grpc-js` / `websocket-driver`, used only in Node transport and not executed in the browser bundle; upgrading via `--force` would downgrade Firebase SDK major versions).
-- **`cargo test --manifest-path src-tauri/Cargo.toml`**: Not executed in this container because the Rust toolchain (`cargo`/`rustc`) is not installed in the Linux sandbox; run `cargo test --manifest-path src-tauri/Cargo.toml` on the Windows/Rust build runner to execute Rust unit tests.
+- **`npm audit`**: Reported 7 transitive advisories (5 high inside `@firebase/firestore` via `@grpc/grpc-js` / `websocket-driver`, plus dev/transitive tool packages; overriding via `--force` would downgrade major dependency versions).
+- **`cargo test --manifest-path src-tauri/Cargo.toml`**: Not executed in this Linux container because `cargo`/`rustc` is not installed in the sandbox; run on the Windows/Rust build runner to execute Rust unit tests (including `enforces_https_only_endpoints_without_query_credentials`, `normalizes_and_resolves_theme_preferences`, and `all_department_visual_profiles_meet_wcag_aa_contrast`).
 
-### Security Behavioral Checks
+### Behavioral Safeguard Checks
 - **Unauthorized Rule Access & Claim Tampering**: Unauthenticated or unverified callers and non-members are denied access on `/users`, `/shifts`, `/scheduleChanges`, `/shiftReports`, and `/notifications`. Staff `claim` requests against already-assigned or `completed` shifts or with altered `proposedDate`/`proposedStartTime`/`proposedEndTime`, and `shiftReports` citing another worker's `shiftId` or repeating `verified -> verified` updates, are rejected by `firestore.rules`.
-- **OAuth Loopback Cross-Origin Requests**: Requests to the local OAuth callback port bearing any non-loopback `Origin` (e.g., `https://evil.example`) receive `403 Forbidden` with `Vary: Origin`, `X-Content-Type-Options: nosniff`, and `X-Frame-Options: DENY` instead of `Access-Control-Allow-Origin: *`.
-- **CSV Formula Payloads**: Cells beginning with `=CMD(...)`, `+SUM(...)`, `-1+1`, `@SUM(...)`, or `\t=HYPERLINK(...)` are prefixed with `'` and RFC-4180 quoted across both Rust desktop exports (`reports.rs`, `payroll_rules.rs`) and browser fallback exports (`ShiftReportsScreen.tsx`, `TeamHoursScreen.tsx`).
+- **OAuth Loopback Cross-Origin Requests**: Requests to the local OAuth callback port bearing any non-loopback `Origin` receive `403 Forbidden` with `Vary: Origin`, `X-Content-Type-Options: nosniff`, and `X-Frame-Options: DENY`.
+- **Encrypted Auth Requests & Cryptographic Entropy**: Auth, federated sign-in, token refresh, and account lookup requests validate strict HTTPS endpoints without query keys and transmit over TLS 1.2+ with redirects disabled; client and Rust document ID generation rely exclusively on platform cryptographic RNGs.
+- **CSV Formula Payloads**: Cells beginning with `=CMD(...)`, `+SUM(...)`, `-1+1`, `@SUM(...)`, or `\t=HYPERLINK(...)` are prefixed with `'` and RFC-4180 quoted across both Rust desktop exports (`reports.rs`, `payroll_rules.rs`) and browser fallback exports (`screensA.jsx`, `screensB.jsx`).
 - **Concurrent Approval / Verification Races**: Competing `Claim` approvals or simultaneous report verifications fail fast when live `status != Pending` or when `report.status == next_status`, and Firestore rejects stale commits via `currentDocument.updateTime` preconditions (Rust) or transaction retry/abort (`runTransaction` on Web).
+

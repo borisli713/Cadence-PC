@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @font-face {
   font-family: "Plus Jakarta Sans";
@@ -29,6 +30,11 @@
     --font-display: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
     --font-sans: "DM Sans", "Inter", system-ui, -apple-system, sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   html,
@@ -44,6 +50,12 @@
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    transition: background-color 180ms ease-out, color 180ms ease-out;
+  }
+
+  html.dark body {
+    background-color: #090e1a;
+    color: #f1f5f9;
   }
 
   h1,
@@ -57,34 +69,34 @@
 
 @layer components {
   .c-card {
-    @apply bg-white border border-slate-200/90 rounded-xl p-4 sm:p-5 min-w-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[border-color,box-shadow,transform] duration-150 ease-out;
+    @apply bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 sm:p-5 min-w-0 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-[0_1px_2px_rgba(2,6,23,0.35)] transition-[border-color,box-shadow,transform,background-color] duration-150 ease-out;
   }
   .c-lbl {
-    @apply block text-xs font-semibold text-slate-700 mb-1;
+    @apply block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1;
   }
   .c-in {
-    @apply w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 transition-[border-color,box-shadow,background-color] duration-150 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600;
+    @apply w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-[border-color,box-shadow,background-color] duration-150 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-600 dark:focus:border-blue-500;
   }
   .c-btn {
     @apply inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold transition-[background-color,border-color,color,transform,box-shadow] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60 disabled:pointer-events-none;
   }
   .c-btn-p {
-    @apply px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white shadow-[0_1px_2px_rgba(37,99,235,0.25)];
+    @apply px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 text-white shadow-[0_1px_2px_rgba(37,99,235,0.25)];
   }
   .c-btn-s {
-    @apply px-3.5 py-2 border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-400/80 text-slate-800 shadow-[0_1px_1px_rgba(15,23,42,0.03)];
+    @apply px-3.5 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/80 hover:border-slate-400/80 dark:hover:border-slate-600 text-slate-800 dark:text-slate-100 shadow-[0_1px_1px_rgba(15,23,42,0.03)];
   }
   .c-btn-ok {
-    @apply px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white shadow-[0_1px_2px_rgba(5,150,105,0.22)];
+    @apply px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600 text-white shadow-[0_1px_2px_rgba(5,150,105,0.22)];
   }
   .c-btn-d {
-    @apply px-3 py-1.5 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700;
+    @apply px-3 py-1.5 rounded-md border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300;
   }
   .c-err {
-    @apply p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700;
+    @apply p-3 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/70 text-xs text-rose-700 dark:text-rose-300;
   }
   .c-ok {
-    @apply p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-700;
+    @apply p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900/70 text-xs text-emerald-700 dark:text-emerald-300;
   }
 }
 
@@ -120,6 +132,18 @@
   background-color: rgba(100, 116, 139, 0.75);
 }
 
+html.dark .cadence-scroll {
+  scrollbar-color: rgba(71, 85, 105, 0.7) transparent;
+}
+
+html.dark .cadence-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(71, 85, 105, 0.7);
+}
+
+html.dark .cadence-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.9);
+}
+
 .cadence-launch-surface {
   background-color: #f8fafc;
   background-image:
@@ -129,9 +153,23 @@
   background-size: 100% 100%, 32px 32px, 32px 32px;
 }
 
+html.dark .cadence-launch-surface {
+  background-color: #090e1a;
+  background-image:
+    radial-gradient(64rem 32rem at 50% -8rem, rgba(59, 130, 246, 0.14), transparent 70%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 32px 32px, 32px 32px;
+}
+
 .cadence-workspace-surface {
   background-color: #f8fafc;
   background-image: radial-gradient(56rem 24rem at 70% -6rem, rgba(37, 99, 235, 0.035), transparent 75%);
+}
+
+html.dark .cadence-workspace-surface {
+  background-color: #090e1a;
+  background-image: radial-gradient(56rem 24rem at 70% -6rem, rgba(59, 130, 246, 0.09), transparent 75%);
 }
 
 @keyframes cadence-progress-sweep {

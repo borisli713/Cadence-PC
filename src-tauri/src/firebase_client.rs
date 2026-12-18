@@ -106,6 +106,16 @@ pub struct CommitSummary {
 }
 
 pub fn generate_firestore_id(prefix: &str) -> String {
+    use std::fmt::Write as _;
+
+    let mut entropy = [0u8; 8];
+    if getrandom::getrandom(&mut entropy).is_ok() {
+        let mut hex = String::with_capacity(entropy.len() * 2);
+        for b in entropy {
+            let _ = write!(hex, "{b:02x}");
+        }
+        return format!("{prefix}_{hex}");
+    }
     let millis = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())
@@ -495,6 +505,36 @@ const IDENTITY_LOOKUP_URL: &str =
 const SECURE_TOKEN_REFRESH_URL: &str =
     "https://securetoken.googleapis.com/v1/token";
 
+fn ensure_https_endpoint(url: &str) -> Result<&str, String> {
+    if !url.starts_with("https://") || url.contains("?key=") {
+        return Err("Refusing non-HTTPS or query-credential Firebase endpoint.".to_string());
+    }
+    Ok(url)
+}
+
+fn encode_form_component(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for byte in raw.as_bytes() {
+        match *byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(*byte as char)
+            }
+            _ => out.push_str(&format!("%{:02X}", byte)),
+        }
+    }
+    out
+}
+
+fn build_strict_tls_http_client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .https_only(true)
+        .min_tls_version(reqwest::tls::Version::TLS_1_2)
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent("Cadence-Windows-Desktop/1.2.0")
+        .build()
+        .map_err(|e| format!("Failed to initialize Firebase HTTP client: {e}"))
+}
+
 pub struct FirebaseRestClient {
     config: FirebaseProjectConfig,
     http: reqwest::Client,
@@ -503,11 +543,7 @@ pub struct FirebaseRestClient {
 impl FirebaseRestClient {
     pub fn from_embedded_config() -> Result<Self, String> {
         let config = load_embedded_firebase_config()?;
-        let http = reqwest::Client::builder()
-            .https_only(true)
-            .user_agent("Cadence-Windows-Desktop/1.0")
-            .build()
-            .map_err(|e| format!("Failed to initialize Firebase HTTP client: {e}"))?;
+        let http = build_strict_tls_http_client()?;
         Ok(Self { config, http })
     }
 
@@ -515,29 +551,85 @@ impl FirebaseRestClient {
         &self.config
     }
 
+    async fn post_strict_tls_json(
+        &self,
+        endpoint: &str,
+        body: &Value,
+        network_err_prefix: &str,
+    ) -> Result<(reqwest::StatusCode, Value), String> {
+        let url = ensure_https_endpoint(endpoint)?;
+        let client = reqwest::Client::builder()
+            .https_only(true)
+            .min_tls_version(reqwest::tls::Version::TLS_1_2)
+            .redirect(reqwest::redirect::Policy::none())
+            .user_agent("Cadence-Windows-Desktop/1.2.0")
+            .build()
+            .map_err(|e| format!("Failed to initialize TLS client: {e}"))?;
+
+        let resp = client
+            .post(url)
+            .header("x-goog-api-key", &self.config.api_key)
+            .json(body)
+            .send()
+            .await
+            .map_err(|e| format!("{network_err_prefix}: {e}"))?;
+
+        let status = resp.status();
+        let payload: Value = resp
+            .json()
+            .await
+            .map_err(|e| format!("Failed to parse auth response: {e}"))?;
+        Ok((status, payload))
+    }
+
+    async fn post_strict_tls_form(
+        &self,
+        endpoint: &str,
+        form_pairs: &[(&str, &str)],
+        network_err_prefix: &str,
+    ) -> Result<(reqwest::StatusCode, Value), String> {
+        let url = ensure_https_endpoint(endpoint)?;
+        let client = reqwest::Client::builder()
+            .https_only(true)
+            .min_tls_version(reqwest::tls::Version::TLS_1_2)
+            .redirect(reqwest::redirect::Policy::none())
+            .user_agent("Cadence-Windows-Desktop/1.2.0")
+            .build()
+            .map_err(|e| format!("Failed to initialize TLS client: {e}"))?;
+
+        let resp = client
+            .post(url)
+            .header("x-goog-api-key", &self.config.api_key)
+            .form(form_pairs)
+            .send()
+            .await
+            .map_err(|e| format!("{network_err_prefix}: {e}"))?;
+
+        let status = resp.status();
+        let payload: Value = resp
+            .json()
+            .await
+            .map_err(|e| format!("Failed to parse token refresh response: {e}"))?;
+        Ok((status, payload))
+    }
+
     pub async fn sign_in_with_password(
         &self,
         email: &str,
         password: &str,
     ) -> Result<IdentityToolkitSession, String> {
-        let resp = self
-            .http
-            .post(IDENTITY_SIGN_IN_PASSWORD_URL)
-            .header("x-goog-api-key", &self.config.api_key)
-            .json(&serde_json::json!({
-                "email": email.trim(),
-                "password": password,
-                "returnSecureToken": true
-            }))
-            .send()
-            .await
-            .map_err(|e| format!("Network error during sign-in: {e}"))?;
-
-        let status = resp.status();
-        let body: Value = resp
-            .json()
-            .await
-            .map_err(|e| format!("Failed to parse auth response: {e}"))?;
+        let payload = serde_json::json!({
+            "email": email.trim(),
+            "password": password,
+            "returnSecureToken": true
+        });
+        let (status, body) = self
+            .post_strict_tls_json(
+                IDENTITY_SIGN_IN_PASSWORD_URL,
+                &payload,
+                "Network error during sign-in",
+            )
+            .await?;
 
         if !status.is_success() {
             let err_msg = body["error"]["message"]
@@ -572,26 +664,21 @@ impl FirebaseRestClient {
         google_id_token: &str,
         request_uri: &str,
     ) -> Result<IdentityToolkitSession, String> {
-        let post_body = format!("id_token={}&providerId=google.com", google_id_token);
-        let resp = self
-            .http
-            .post(IDENTITY_SIGN_IN_IDP_URL)
-            .header("x-goog-api-key", &self.config.api_key)
-            .json(&serde_json::json!({
-                "postBody": post_body,
-                "requestUri": request_uri,
-                "returnIdpCredential": true,
-                "returnSecureToken": true
-            }))
-            .send()
-            .await
-            .map_err(|e| format!("Network error during Google token exchange: {e}"))?;
-
-        let status = resp.status();
-        let body: Value = resp
-            .json()
-            .await
-            .map_err(|e| format!("Failed to parse Google exchange response: {e}"))?;
+        let encoded_token = encode_form_component(google_id_token.trim());
+        let idp_post_body = format!("id_token={encoded_token}&providerId=google.com");
+        let payload = serde_json::json!({
+            "postBody": idp_post_body,
+            "requestUri": request_uri,
+            "returnIdpCredential": true,
+            "returnSecureToken": true
+        });
+        let (status, body) = self
+            .post_strict_tls_json(
+                IDENTITY_SIGN_IN_IDP_URL,
+                &payload,
+                "Network error during Google token exchange",
+            )
+            .await?;
 
         if !status.is_success() {
             let err_msg = body["error"]["message"]
@@ -611,23 +698,16 @@ impl FirebaseRestClient {
     }
 
     pub async fn refresh_id_token(&self, refresh_token: &str) -> Result<RefreshedIdToken, String> {
-        let resp = self
-            .http
-            .post(SECURE_TOKEN_REFRESH_URL)
-            .header("x-goog-api-key", &self.config.api_key)
-            .form(&[
-                ("grant_type", "refresh_token"),
-                ("refresh_token", refresh_token.trim()),
-            ])
-            .send()
-            .await
-            .map_err(|e| format!("Network error refreshing Firebase token: {e}"))?;
-
-        let status = resp.status();
-        let body: Value = resp
-            .json()
-            .await
-            .map_err(|e| format!("Failed to parse token refresh response: {e}"))?;
+        let (status, body) = self
+            .post_strict_tls_form(
+                SECURE_TOKEN_REFRESH_URL,
+                &[
+                    ("grant_type", "refresh_token"),
+                    ("refresh_token", refresh_token.trim()),
+                ],
+                "Network error refreshing Firebase token",
+            )
+            .await?;
 
         if !status.is_success() {
             let msg = body["error"]["message"]
@@ -653,18 +733,14 @@ impl FirebaseRestClient {
     }
 
     pub async fn lookup_email_verified(&self, id_token: &str) -> Result<bool, String> {
-        let resp = self
-            .http
-            .post(IDENTITY_LOOKUP_URL)
-            .header("x-goog-api-key", &self.config.api_key)
-            .json(&serde_json::json!({ "idToken": id_token }))
-            .send()
-            .await
-            .map_err(|e| format!("Network error checking verification: {e}"))?;
-        let body: Value = resp
-            .json()
-            .await
-            .map_err(|e| format!("Failed to parse lookup response: {e}"))?;
+        let payload = serde_json::json!({ "idToken": id_token });
+        let (_status, body) = self
+            .post_strict_tls_json(
+                IDENTITY_LOOKUP_URL,
+                &payload,
+                "Network error checking verification",
+            )
+            .await?;
         Ok(body["users"][0]["emailVerified"].as_bool().unwrap_or(false))
     }
 
@@ -1083,9 +1159,11 @@ mod tests {
             IDENTITY_LOOKUP_URL,
             SECURE_TOKEN_REFRESH_URL,
         ] {
-            assert!(url.starts_with("https://"));
-            assert!(!url.contains("?key="));
+            assert!(ensure_https_endpoint(url).is_ok());
         }
+        assert!(ensure_https_endpoint("http://identitytoolkit.googleapis.com/v1/test").is_err());
+        assert!(ensure_https_endpoint("https://identitytoolkit.googleapis.com/v1/test?key=abc").is_err());
+        assert_eq!(encode_form_component("a+b/c=d"), "a%2Bb%2Fc%3Dd");
         assert!(FirebaseRestClient::from_embedded_config().is_ok());
     }
 }
