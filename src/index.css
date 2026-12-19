@@ -272,11 +272,14 @@ html.dark .cadence-workspace-surface {
   .cadence-drawer-enter,
   .cadence-bar-animate,
   .seasonal-flake,
-  .seasonal-bulb {
+  .seasonal-bulb,
+  .seasonal-confetti,
+  .seasonal-sparkle {
     animation: none !important;
   }
 
-  .seasonal-snow-layer {
+  .seasonal-snow-layer,
+  .seasonal-confetti-layer {
     display: none;
   }
 }
@@ -388,5 +391,101 @@ html.dark .seasonal-banner {
 
 html.dark .seasonal-sidebar-card {
   background: linear-gradient(125deg, rgba(136, 19, 55, 0.28) 0%, rgba(6, 78, 59, 0.3) 100%);
+}
+
+/* Timed 2027 New Year theme (active strictly during 01/01/2027 00:00–24:00 GMT+8) */
+html.seasonal-newyear-active .cadence-launch-surface {
+  background-image:
+    radial-gradient(54rem 26rem at 18% -6rem, rgba(245, 158, 11, 0.11), transparent 68%),
+    radial-gradient(54rem 26rem at 85% -6rem, rgba(99, 102, 241, 0.1), transparent 68%),
+    linear-gradient(to right, rgba(15, 23, 42, 0.022) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.022) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+}
+
+html.dark.seasonal-newyear-active .cadence-launch-surface {
+  background-image:
+    radial-gradient(54rem 26rem at 18% -6rem, rgba(251, 191, 36, 0.15), transparent 68%),
+    radial-gradient(54rem 26rem at 85% -6rem, rgba(129, 140, 248, 0.16), transparent 68%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+}
+
+html.seasonal-newyear-active .cadence-workspace-surface {
+  background-image:
+    radial-gradient(50rem 24rem at 14% -6rem, rgba(245, 158, 11, 0.065), transparent 72%),
+    radial-gradient(52rem 24rem at 86% -6rem, rgba(99, 102, 241, 0.06), transparent 74%);
+}
+
+html.dark.seasonal-newyear-active .cadence-workspace-surface {
+  background-image:
+    radial-gradient(50rem 24rem at 14% -6rem, rgba(251, 191, 36, 0.11), transparent 72%),
+    radial-gradient(52rem 24rem at 86% -6rem, rgba(129, 140, 248, 0.12), transparent 74%);
+}
+
+.seasonal-confetti-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+@keyframes seasonal-confetti-fall {
+  0% {
+    transform: translate3d(0, -24px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(var(--flake-drift, 18px), 52vh, 0) rotate(220deg);
+  }
+  100% {
+    transform: translate3d(0, 106vh, 0) rotate(440deg);
+  }
+}
+
+@keyframes seasonal-sparkle-twinkle {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    opacity: 0.42;
+    transform: scale(0.76) rotate(12deg);
+  }
+}
+
+.seasonal-confetti {
+  position: absolute;
+  top: -16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+  animation-name: seasonal-confetti-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.seasonal-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: seasonal-sparkle-twinkle 2.2s ease-in-out infinite;
+}
+
+.seasonal-newyear-banner {
+  background: linear-gradient(110deg, rgba(254, 249, 195, 0.8) 0%, rgba(255, 255, 255, 0.96) 52%, rgba(224, 231, 255, 0.85) 100%);
+}
+
+html.dark .seasonal-newyear-banner {
+  background: linear-gradient(110deg, rgba(146, 64, 14, 0.34) 0%, rgba(15, 23, 42, 0.92) 52%, rgba(67, 56, 202, 0.32) 100%);
+}
+
+.seasonal-newyear-sidebar {
+  background: linear-gradient(125deg, rgba(254, 243, 199, 0.82) 0%, rgba(224, 231, 255, 0.82) 100%);
+}
+
+html.dark .seasonal-newyear-sidebar {
+  background: linear-gradient(125deg, rgba(146, 64, 14, 0.3) 0%, rgba(67, 56, 202, 0.3) 100%);
 }
 

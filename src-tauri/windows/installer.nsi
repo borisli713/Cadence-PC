@@ -86,8 +86,6 @@ Var DesktopCheckbox
 Var CreateDesktopShortcutState
 Var StartMenuCheckbox
 Var CreateStartMenuShortcutState
-Var DeepLinkCheckbox
-Var RegisterDeepLinksState
 Var LaunchAppCheckbox
 Var LaunchAppCheckboxState
 Var FontEyebrow
@@ -706,16 +704,7 @@ Function StepOptionsShow
     EnableWindow $StartMenuCheckbox 0
   ${EndIf}
 
-  ${NSD_CreateCheckbox} 124u 151u 188u 14u "Register cadence:// desktop links"
-  Pop $DeepLinkCheckbox
-  SendMessage $DeepLinkCheckbox ${WM_SETFONT} $FontBody 1
-  SetCtlColors $DeepLinkCheckbox "0F172A" "FFFFFF"
-  ${If} $RegisterDeepLinksState = 1
-    ${NSD_Check} $DeepLinkCheckbox
-  ${EndIf}
-  ${NSD_OnClick} $DeepLinkCheckbox OnToggleDeepLinks
-
-  ${NSD_CreateLabel} 124u 171u 190u 12u "Includes automatic WebView2 runtime check during setup."
+  ${NSD_CreateLabel} 124u 156u 190u 18u "Cadence:// desktop links and WebView2 runtime compatibility are configured automatically during setup."
   Pop $0
   SendMessage $0 ${WM_SETFONT} $FontMuted 1
   SetCtlColors $0 "64748B" "FFFFFF"
@@ -755,11 +744,6 @@ Function OnToggleStartMenuShortcut
   ${NSD_GetState} $StartMenuCheckbox $CreateStartMenuShortcutState
 FunctionEnd
 
-Function OnToggleDeepLinks
-  Pop $0
-  ${NSD_GetState} $DeepLinkCheckbox $RegisterDeepLinksState
-FunctionEnd
-
 Function StepOptionsLeave
   ${If} $SeamlessUpgrade <> 1
     ${NSD_GetText} $InstallPathInput $0
@@ -769,7 +753,6 @@ Function StepOptionsLeave
   ${EndIf}
   ${NSD_GetState} $DesktopCheckbox $CreateDesktopShortcutState
   ${NSD_GetState} $StartMenuCheckbox $CreateStartMenuShortcutState
-  ${NSD_GetState} $DeepLinkCheckbox $RegisterDeepLinksState
 FunctionEnd
 
 ; Optional License & InstallMode pages (preserved for template completeness)
@@ -1272,7 +1255,6 @@ Function .onInit
     StrCpy $CreateDesktopShortcutState 1
     StrCpy $CreateStartMenuShortcutState 1
   ${EndIf}
-  StrCpy $RegisterDeepLinksState 1
 
   !if "${STARTMENUFOLDER}" != ""
     StrCpy $AppStartMenuFolder "${STARTMENUFOLDER}"
@@ -1474,17 +1456,13 @@ Section Install
     {{/each}}
   {{/each}}
 
-  ; Register deep links (respects Step 2 toggle, always active in passive/silent modes)
-  ${If} $RegisterDeepLinksState = 1
-  ${OrIf} $PassiveMode = 1
-  ${OrIf} ${Silent}
-    {{#each deep_link_protocols as |protocol| ~}}
-      WriteRegStr SHCTX "Software\Classes\\{{protocol}}" "URL Protocol" ""
-      WriteRegStr SHCTX "Software\Classes\\{{protocol}}" "" "URL:${BUNDLEID} protocol"
-      WriteRegStr SHCTX "Software\Classes\\{{protocol}}\DefaultIcon" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\",0"
-      WriteRegStr SHCTX "Software\Classes\\{{protocol}}\shell\open\command" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%1$\""
-    {{/each}}
-  ${EndIf}
+  ; Always register deep links by default
+  {{#each deep_link_protocols as |protocol| ~}}
+    WriteRegStr SHCTX "Software\Classes\\{{protocol}}" "URL Protocol" ""
+    WriteRegStr SHCTX "Software\Classes\\{{protocol}}" "" "URL:${BUNDLEID} protocol"
+    WriteRegStr SHCTX "Software\Classes\\{{protocol}}\DefaultIcon" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\",0"
+    WriteRegStr SHCTX "Software\Classes\\{{protocol}}\shell\open\command" "" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\" $\"%1$\""
+  {{/each}}
 
   ; Create uninstaller
   WriteUninstaller "$INSTDIR\uninstall.exe"

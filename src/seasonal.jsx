@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  getNextSeasonalBoundary,
   getSeasonalCountdownLabel,
-  isSeasonalActiveAt,
+  getSeasonalTheme,
   MAX_TIMEOUT_MS,
-  SEASONAL_END_MS,
-  SEASONAL_PEAK_START_MS,
   SeasonalContext,
   useSeasonal,
 } from './seasonalStore';
@@ -39,39 +38,65 @@ const BULB_PALETTE = [
   { fill: '#38bdf8', glow: 'rgba(56, 189, 248, 0.55)' },
 ];
 
+const NEW_YEAR_CONFETTI = [
+  { id: 1, left: '4%', size: 8, color: '#f59e0b', shape: 'ribbon', dur: '13s', delay: '-1s', drift: '20px', opacity: 0.72 },
+  { id: 2, left: '10%', size: 7, color: '#818cf8', shape: 'diamond', dur: '16s', delay: '-7s', drift: '-16px', opacity: 0.65 },
+  { id: 3, left: '17%', size: 10, color: '#fbbf24', shape: 'star', dur: '15s', delay: '-4s', drift: '18px', opacity: 0.75 },
+  { id: 4, left: '23%', size: 6, color: '#cbd5e1', shape: 'ribbon', dur: '14s', delay: '-10s', drift: '-14px', opacity: 0.62 },
+  { id: 5, left: '30%', size: 8, color: '#eab308', shape: 'diamond', dur: '17s', delay: '-2s', drift: '22px', opacity: 0.7 },
+  { id: 6, left: '37%', size: 9, color: '#a78bfa', shape: 'ribbon', dur: '15s', delay: '-12s', drift: '-20px', opacity: 0.65 },
+  { id: 7, left: '44%', size: 11, color: '#f59e0b', shape: 'star', dur: '18s', delay: '-6s', drift: '15px', opacity: 0.72 },
+  { id: 8, left: '51%', size: 7, color: '#fde68a', shape: 'diamond', dur: '13s', delay: '-9s', drift: '-18px', opacity: 0.72 },
+  { id: 9, left: '58%', size: 8, color: '#6366f1', shape: 'ribbon', dur: '16s', delay: '-3s', drift: '19px', opacity: 0.64 },
+  { id: 10, left: '65%', size: 10, color: '#fbbf24', shape: 'star', dur: '14s', delay: '-11s', drift: '-15px', opacity: 0.74 },
+  { id: 11, left: '72%', size: 6, color: '#e2e8f0', shape: 'ribbon', dur: '17s', delay: '-5s', drift: '16px', opacity: 0.64 },
+  { id: 12, left: '78%', size: 8, color: '#f59e0b', shape: 'diamond', dur: '15s', delay: '-13s', drift: '-19px', opacity: 0.7 },
+  { id: 13, left: '85%', size: 9, color: '#818cf8', shape: 'ribbon', dur: '16s', delay: '-2s', drift: '14px', opacity: 0.66 },
+  { id: 14, left: '92%', size: 10, color: '#fde047', shape: 'star', dur: '14s', delay: '-8s', drift: '-16px', opacity: 0.74 },
+  { id: 15, left: '14%', size: 6, color: '#c4b5fd', shape: 'diamond', dur: '19s', delay: '-14s', drift: '22px', opacity: 0.58 },
+  { id: 16, left: '48%', size: 7, color: '#fcd34d', shape: 'ribbon', dur: '18s', delay: '-15s', drift: '-20px', opacity: 0.6 },
+  { id: 17, left: '74%', size: 8, color: '#f59e0b', shape: 'star', dur: '17s', delay: '-6s', drift: '18px', opacity: 0.62 },
+  { id: 18, left: '96%', size: 6, color: '#a5b4fc', shape: 'diamond', dur: '15s', delay: '-9s', drift: '-12px', opacity: 0.6 },
+];
+
+const NEW_YEAR_SPARK_PALETTE = [
+  { fill: '#f59e0b', glow: 'rgba(245, 158, 11, 0.6)' },
+  { fill: '#fde047', glow: 'rgba(253, 224, 71, 0.62)' },
+  { fill: '#818cf8', glow: 'rgba(129, 140, 248, 0.58)' },
+  { fill: '#e2e8f0', glow: 'rgba(226, 232, 240, 0.55)' },
+];
+
 export function SeasonalProvider({ children }) {
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const isActive = isSeasonalActiveAt(nowMs);
+  const theme = getSeasonalTheme(nowMs);
+  const isActive = theme !== null;
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      document.documentElement.classList.toggle('seasonal-active', isActive);
+      document.documentElement.classList.toggle('seasonal-active', theme === 'christmas');
+      document.documentElement.classList.toggle('seasonal-newyear-active', theme === 'newyear2027');
     }
     return () => {
       if (typeof document !== 'undefined') {
         document.documentElement.classList.remove('seasonal-active');
+        document.documentElement.classList.remove('seasonal-newyear-active');
       }
     };
-  }, [isActive]);
+  }, [theme]);
 
   useEffect(() => {
-    if (!isActive) return undefined;
-
     let timerId = null;
 
     const scheduleNextCheck = () => {
       const current = Date.now();
-      if (!isSeasonalActiveAt(current)) {
-        setNowMs(current);
-        return;
-      }
-      const nextBoundary = current < SEASONAL_PEAK_START_MS ? SEASONAL_PEAK_START_MS : SEASONAL_END_MS;
+      const nextBoundary = getNextSeasonalBoundary(current);
+      if (nextBoundary === null) return;
       const msToBoundary = Math.max(250, nextBoundary - current + 50);
       const delay = Math.min(msToBoundary, MAX_TIMEOUT_MS);
       timerId = window.setTimeout(() => {
         const tick = Date.now();
         setNowMs(tick);
-        if (isSeasonalActiveAt(tick)) scheduleNextCheck();
+        if (getNextSeasonalBoundary(tick) !== null) scheduleNextCheck();
       }, delay);
     };
 
@@ -90,19 +115,21 @@ export function SeasonalProvider({ children }) {
       window.removeEventListener('focus', syncNow);
       document.removeEventListener('visibilitychange', syncNow);
     };
-  }, [isActive]);
+  }, []);
 
   const value = useMemo(
     () => ({
       isActive,
+      theme,
       countdownLabel: isActive ? getSeasonalCountdownLabel(nowMs) : '',
     }),
-    [isActive, nowMs],
+    [isActive, theme, nowMs],
   );
 
   return (
     <SeasonalContext.Provider value={value}>
-      {isActive && <SeasonalSnowfall />}
+      {theme === 'christmas' && <SeasonalSnowfall />}
+      {theme === 'newyear2027' && <NewYearConfettiLayer />}
       {children}
     </SeasonalContext.Provider>
   );
@@ -148,9 +175,89 @@ export function SeasonalSnowfall() {
   );
 }
 
+function StarburstGlyph({ size = 12, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M12 1.5L14.5 9.5L22.5 12L14.5 14.5L12 22.5L9.5 14.5L1.5 12L9.5 9.5L12 1.5Z" />
+    </svg>
+  );
+}
+
+export function NewYearConfettiLayer() {
+  return (
+    <div className="seasonal-confetti-layer" aria-hidden="true">
+      {NEW_YEAR_CONFETTI.map((piece) => (
+        <span
+          key={piece.id}
+          className="seasonal-confetti"
+          style={{
+            left: piece.left,
+            opacity: piece.opacity,
+            color: piece.color,
+            animationDuration: piece.dur,
+            animationDelay: piece.delay,
+            '--flake-drift': piece.drift,
+          }}
+        >
+          {piece.shape === 'star' ? (
+            <StarburstGlyph size={piece.size + 1} />
+          ) : piece.shape === 'diamond' ? (
+            <span
+              className="block rotate-45 rounded-[1px]"
+              style={{ width: piece.size, height: piece.size, backgroundColor: piece.color }}
+            />
+          ) : (
+            <span
+              className="block rounded-full"
+              style={{ width: Math.max(3, Math.round(piece.size * 0.42)), height: piece.size + 4, backgroundColor: piece.color }}
+            />
+          )}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 export function SeasonalLights({ className = '' }) {
-  const { isActive } = useSeasonal();
-  if (!isActive) return null;
+  const { theme } = useSeasonal();
+  if (!theme) return null;
+
+  if (theme === 'newyear2027') {
+    const sparks = Array.from({ length: 16 }, (_, i) => {
+      const x = 42 + i * 74;
+      const y = i % 2 === 0 ? 10 : 14;
+      const palette = NEW_YEAR_SPARK_PALETTE[i % NEW_YEAR_SPARK_PALETTE.length];
+      return { id: i, x, y, palette, delay: `${(i % 4) * 0.45}s`, large: i % 3 === 0 };
+    });
+
+    return (
+      <div className={`seasonal-lights-bar ${className}`} aria-hidden="true">
+        <svg viewBox="0 0 1200 24" preserveAspectRatio="xMidYMin slice" className="w-full h-5 block">
+          <path
+            d="M0 5 Q 74 18 148 5 T 296 5 T 444 5 T 592 5 T 740 5 T 888 5 T 1036 5 T 1200 5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            className="text-amber-500/45 dark:text-amber-400/40"
+          />
+          {sparks.map((s) => (
+            <g
+              key={s.id}
+              transform={`translate(${s.x}, ${s.y})`}
+              className="seasonal-sparkle"
+              style={{ animationDelay: s.delay, filter: `drop-shadow(0 0 4px ${s.palette.glow})` }}
+            >
+              {s.large ? (
+                <path d="M0 -5 L1.4 -1.4 L5 0 L1.4 1.4 L0 5 L-1.4 1.4 L-5 0 L-1.4 -1.4 Z" fill={s.palette.fill} />
+              ) : (
+                <circle r="2.6" fill={s.palette.fill} />
+              )}
+            </g>
+          ))}
+        </svg>
+      </div>
+    );
+  }
 
   const bulbs = Array.from({ length: 18 }, (_, i) => {
     const x = 35 + i * 66;
@@ -188,12 +295,12 @@ export function SeasonalLights({ className = '' }) {
 }
 
 export function SeasonalBrandIcon({ src, alt, className = 'w-8 h-8 rounded-lg', onError }) {
-  const { isActive } = useSeasonal();
+  const { theme } = useSeasonal();
 
   return (
     <span className="relative inline-flex shrink-0">
       <img src={src} alt={alt} onError={onError} className={className} />
-      {isActive && (
+      {theme === 'christmas' && (
         <svg
           viewBox="0 0 36 28"
           aria-hidden="true"
@@ -204,6 +311,14 @@ export function SeasonalBrandIcon({ src, alt, className = 'w-8 h-8 rounded-lg', 
           <rect x="3" y="18.5" width="21" height="5.5" rx="2.75" fill="#f8fafc" stroke="#e2e8f0" strokeWidth="0.9" />
           <circle cx="30" cy="14" r="3.4" fill="#f8fafc" stroke="#e2e8f0" strokeWidth="0.9" />
         </svg>
+      )}
+      {theme === 'newyear2027' && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-2 -right-2 w-5 h-5 flex items-center justify-center text-amber-500 dark:text-amber-300 drop-shadow-[0_0_5px_rgba(245,158,11,0.55)] seasonal-sparkle"
+        >
+          <StarburstGlyph size={18} />
+        </span>
       )}
     </span>
   );
@@ -241,9 +356,62 @@ function MiniPineTreeIcon({ className = 'w-5 h-5' }) {
   );
 }
 
+function FireworkBurstIcon({ className = 'w-6 h-6' }) {
+  return (
+    <svg viewBox="0 0 36 36" aria-hidden="true" className={className}>
+      <g strokeLinecap="round" strokeWidth="2">
+        <line x1="18" y1="3" x2="18" y2="9" stroke="#f59e0b" />
+        <line x1="18" y1="27" x2="18" y2="33" stroke="#f59e0b" />
+        <line x1="3" y1="18" x2="9" y2="18" stroke="#6366f1" />
+        <line x1="27" y1="18" x2="33" y2="18" stroke="#6366f1" />
+        <line x1="7.5" y1="7.5" x2="12" y2="12" stroke="#fbbf24" />
+        <line x1="24" y1="24" x2="28.5" y2="28.5" stroke="#fbbf24" />
+        <line x1="28.5" y1="7.5" x2="24" y2="12" stroke="#818cf8" />
+        <line x1="12" y1="24" x2="7.5" y2="28.5" stroke="#818cf8" />
+      </g>
+      <circle cx="18" cy="18" r="3.2" fill="#f59e0b" />
+      <circle cx="18" cy="18" r="1.4" fill="#fef3c7" />
+      <circle cx="18" cy="6" r="1.2" fill="#fde047" />
+      <circle cx="30" cy="18" r="1.2" fill="#a5b4fc" />
+      <circle cx="6" cy="18" r="1.2" fill="#a5b4fc" />
+      <circle cx="18" cy="30" r="1.2" fill="#fde047" />
+    </svg>
+  );
+}
+
 export function SeasonalGreetingBanner() {
-  const { isActive, countdownLabel } = useSeasonal();
-  if (!isActive) return null;
+  const { theme, countdownLabel } = useSeasonal();
+  if (!theme) return null;
+
+  if (theme === 'newyear2027') {
+    return (
+      <div className="seasonal-newyear-banner rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 border border-amber-300/80 dark:border-amber-700/60">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-9 h-9 rounded-lg bg-white/90 dark:bg-slate-900/80 border border-amber-200/80 dark:border-amber-700/60 flex items-center justify-center shrink-0">
+            <FireworkBurstIcon className="w-6 h-6" />
+          </span>
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug flex flex-wrap items-center gap-2">
+              <span>Happy New Year 2027</span>
+            </div>
+            <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 flex flex-wrap items-center gap-1.5">
+              <span>Cheers to a bright, balanced year ahead for the entire team</span>
+              {countdownLabel && (
+                <>
+                  <span aria-hidden="true" className="text-slate-400 dark:text-slate-500">·</span>
+                  <span className="font-semibold text-amber-700 dark:text-amber-300 font-mono-tabular">{countdownLabel}</span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="hidden sm:flex items-center gap-1.5 shrink-0" aria-hidden="true">
+          <span className="font-mono-tabular text-sm font-extrabold tracking-tight text-amber-700 dark:text-amber-300">2027</span>
+          <StarburstGlyph size={16} className="text-indigo-500 dark:text-indigo-300 seasonal-sparkle" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="seasonal-banner rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 border border-emerald-200/80 dark:border-emerald-800/70">
@@ -274,8 +442,28 @@ export function SeasonalGreetingBanner() {
 }
 
 export function SeasonalSidebarNote({ compact = false }) {
-  const { isActive, countdownLabel } = useSeasonal();
-  if (!isActive) return null;
+  const { theme, countdownLabel } = useSeasonal();
+  if (!theme) return null;
+
+  if (theme === 'newyear2027') {
+    if (compact) {
+      return (
+        <div className="flex justify-center py-1" title="Happy New Year 2027" aria-hidden="true">
+          <FireworkBurstIcon className="w-5 h-5" />
+        </div>
+      );
+    }
+
+    return (
+      <div className="seasonal-newyear-sidebar px-2.5 py-2 rounded-lg border border-amber-300/75 dark:border-amber-700/60 flex items-center gap-2">
+        <FireworkBurstIcon className="w-5 h-5 shrink-0" />
+        <div className="min-w-0">
+          <div className="text-[11px] font-bold text-amber-800 dark:text-amber-200 truncate leading-tight">Happy New Year</div>
+          <div className="text-[10px] font-mono-tabular text-indigo-700 dark:text-indigo-300 truncate">2027</div>
+        </div>
+      </div>
+    );
+  }
 
   if (compact) {
     return (
@@ -299,8 +487,19 @@ export function SeasonalSidebarNote({ compact = false }) {
 }
 
 export function SeasonalAuthAccent() {
-  const { isActive, countdownLabel } = useSeasonal();
-  if (!isActive) return null;
+  const { theme, countdownLabel } = useSeasonal();
+  if (!theme) return null;
+
+  if (theme === 'newyear2027') {
+    return (
+      <div className="flex items-center justify-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+        <FireworkBurstIcon className="w-5 h-5 shrink-0" />
+        <span className="font-semibold text-amber-700 dark:text-amber-300">Happy New Year</span>
+        <span aria-hidden="true" className="text-slate-400 dark:text-slate-500">·</span>
+        <span className="font-mono-tabular font-semibold text-indigo-700 dark:text-indigo-300">2027</span>
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-center justify-center gap-2 text-xs text-slate-600 dark:text-slate-300">

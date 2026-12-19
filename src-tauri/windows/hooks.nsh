@@ -80,15 +80,11 @@
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
-  ; Ensure cadence:// custom URI protocol points directly to the newly installed binary when enabled
-  ${If} $RegisterDeepLinksState = 1
-  ${OrIf} $PassiveMode = 1
-  ${OrIf} ${Silent}
-    WriteRegStr HKCU "Software\Classes\cadence" "" "URL:Cadence Desktop Protocol"
-    WriteRegStr HKCU "Software\Classes\cadence" "URL Protocol" ""
-    WriteRegStr HKCU "Software\Classes\cadence\DefaultIcon" "" '"$INSTDIR\cadence.exe",0'
-    WriteRegStr HKCU "Software\Classes\cadence\shell\open\command" "" '"$INSTDIR\cadence.exe" "%1"'
-  ${EndIf}
+  ; Always register cadence:// custom URI protocol pointing to the newly installed binary
+  WriteRegStr HKCU "Software\Classes\cadence" "" "URL:Cadence Desktop Protocol"
+  WriteRegStr HKCU "Software\Classes\cadence" "URL Protocol" ""
+  WriteRegStr HKCU "Software\Classes\cadence\DefaultIcon" "" '"$INSTDIR\cadence.exe",0'
+  WriteRegStr HKCU "Software\Classes\cadence\shell\open\command" "" '"$INSTDIR\cadence.exe" "%1"'
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL

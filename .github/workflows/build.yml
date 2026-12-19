@@ -246,6 +246,10 @@ jobs:
                   text=True,
               ).strip()
 
+          new_year_pattern = re.compile(
+              r"\b(new\s*year(?:'s)?|2027|confetti|firework(?:s)?|sparkler(?:s)?|jan\s*1|01/01/2027|deploying\s+some\s+surprises\s+again)\b",
+              re.IGNORECASE,
+          )
           surprise_pattern = re.compile(
               r"\b(christmas|xmas|santa|snow(?:fall|flake|flakes)?|holiday(?:s)?|festive|reindeer|holly|ornament(?:s)?|garland|mistletoe|jingle|tinsel|wreath|candy\s*cane|seasonal|dec\s*25|26/12/2026)\b",
               re.IGNORECASE,
@@ -256,7 +260,9 @@ jobs:
               cleaned = line.strip()
               if not cleaned or cleaned.lower().startswith(("merge ", "chore(release)")):
                   continue
-              if surprise_pattern.search(cleaned):
+              if new_year_pattern.search(cleaned):
+                  cleaned = "Deploying some surprises again"
+              elif surprise_pattern.search(cleaned):
                   cleaned = "Implemented some surprises."
               key = cleaned.lower()
               if key in seen_notes:
@@ -264,7 +270,7 @@ jobs:
               seen_notes.add(key)
               commits.append(cleaned)
           if not commits:
-              commits = ["Implemented some surprises."]
+              commits = ["Deploying some surprises again"]
 
           lines = [
               f"## Cadence Windows Desktop v{version}",
