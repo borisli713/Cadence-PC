@@ -597,3 +597,8 @@ jobs:
         with:
           artifact_name: github-pages
 
+      - name: Dispatch release update to Cadence-Website
+        env:
+          GH_TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN || github.token }}
+        run: gh api repos/borisli713/Cadence-Website/dispatches -f event_type=cadence-release
+
