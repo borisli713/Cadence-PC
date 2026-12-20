@@ -145,7 +145,7 @@
   "platforms_section_title": "その他の対応プラットフォーム",
   "platforms_section_subtitle": "Web版・Windows PC版での利用や、GitHubでAndroidプロジェクトを確認できます。",
   "platform_web_title": "Webアプリ",
-  "platform_web_subtitle": "cadence.ngnltet.org",
+  "platform_web_subtitle": "cadence-web.ngnltet.org",
   "platform_web_cd": "Cadence Webアプリを開く",
   "platform_windows_title": "Windows版",
   "platform_windows_subtitle": "borisli713.github.io/Cadence-PC",
