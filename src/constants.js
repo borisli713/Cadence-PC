@@ -1,5 +1,6 @@
 export const APP_DEFAULT_VERSION = '1.2.0';
 export const CADENCE_SUPPORT_URL = 'https://support.ngnltet.org/';
+export const CADENCE_HOME_URL = 'https://cadence.ngnltet.org/';
 export const CADENCE_WEB_URL = 'https://cadence-web.ngnltet.org/';
 export const CADENCE_VERSIONS_URL = 'https://cadence.ngnltet.org/versions';
 export const CADENCE_WINDOWS_URL = 'https://borisli713.github.io/Cadence-PC/';

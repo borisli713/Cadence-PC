@@ -23,6 +23,7 @@ import {
 import {
   ApprovalStatus,
   CADENCE_GITHUB_URL,
+  CADENCE_HOME_URL,
   CADENCE_SUPPORT_URL,
   CADENCE_VERSIONS_URL,
   CADENCE_WEB_URL,
@@ -251,11 +252,19 @@ export function PlatformLinks({ variant = 'cards', className = '' }) {
   const baseItems = [
     {
       id: 'home',
-      url: CADENCE_WEB_URL,
+      url: CADENCE_HOME_URL,
       title: 'Home Page',
-      subtitle: 'cadence-web.ngnltet.org',
+      subtitle: 'cadence.ngnltet.org',
       aria: 'Open Home Page',
       icon: Home,
+    },
+    {
+      id: 'web',
+      url: CADENCE_WEB_URL,
+      title: 'Web App',
+      subtitle: 'cadence-web.ngnltet.org',
+      aria: 'Open Web App',
+      icon: Globe,
     },
     {
       id: 'versions',
