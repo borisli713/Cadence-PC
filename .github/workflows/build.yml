@@ -246,6 +246,14 @@ jobs:
                   text=True,
               ).strip()
 
+          visual_pattern = re.compile(
+              r"\b(preboot|loading\s+animation|starting\s+animation|splash|enhancing\s+visual\s+effect)\b",
+              re.IGNORECASE,
+          )
+          translation_pattern = re.compile(
+              r"\b(translat(?:e|ed|es|ing|ion|ions)|i18n|local(?:e|es|ize|ized|ization)|glossary|enhancing\s+the\s+quality\s+of\s+translation)\b",
+              re.IGNORECASE,
+          )
           new_year_pattern = re.compile(
               r"\b(new\s*year(?:'s)?|2027|confetti|firework(?:s)?|sparkler(?:s)?|jan\s*1|01/01/2027|deploying\s+some\s+surprises\s+again)\b",
               re.IGNORECASE,
@@ -260,7 +268,11 @@ jobs:
               cleaned = line.strip()
               if not cleaned or cleaned.lower().startswith(("merge ", "chore(release)")):
                   continue
-              if new_year_pattern.search(cleaned):
+              if visual_pattern.search(cleaned):
+                  cleaned = "Enhancing Visual Effect"
+              elif translation_pattern.search(cleaned):
+                  cleaned = "Enhancing the Quality of Translation"
+              elif new_year_pattern.search(cleaned):
                   cleaned = "Deploying some surprises again"
               elif surprise_pattern.search(cleaned):
                   cleaned = "Implemented some surprises."
@@ -270,7 +282,7 @@ jobs:
               seen_notes.add(key)
               commits.append(cleaned)
           if not commits:
-              commits = ["Deploying some surprises again"]
+              commits = ["Enhancing Visual Effect"]
 
           lines = [
               f"## Cadence Windows Desktop v{version}",
