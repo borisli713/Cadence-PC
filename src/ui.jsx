@@ -2,13 +2,14 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Calendar,
-  Check,
   CheckCircle2,
   ExternalLink,
   Eye,
   EyeOff,
   Github,
   Globe,
+  Home,
+  Layers,
   LifeBuoy,
   LogOut,
   MailCheck,
@@ -16,17 +17,15 @@ import {
   Moon,
   RefreshCw,
   ShieldCheck,
-  Smartphone,
   Sun,
   X,
 } from 'lucide-react';
 import {
   ApprovalStatus,
   CADENCE_GITHUB_URL,
-  CADENCE_MOBILE_URL,
   CADENCE_SUPPORT_URL,
+  CADENCE_VERSIONS_URL,
   CADENCE_WEB_URL,
-  CADENCE_WINDOWS_URL,
   NotificationCategory,
   ShiftReportStatus,
   ShiftStatus,
@@ -249,31 +248,26 @@ export function GitHubLink({ className = '', compact = false, iconOnly = false }
 
 export function PlatformLinks({ variant = 'cards', className = '' }) {
   const { t } = useI18n();
-  const items = [
+  const baseItems = [
     {
-      id: 'web',
+      id: 'home',
       url: CADENCE_WEB_URL,
-      title: t('platform_web_title'),
-      subtitle: t('platform_web_subtitle'),
-      aria: t('platform_web_cd'),
-      icon: Globe,
+      title: 'Home Page',
+      subtitle: 'cadence-web.ngnltet.org',
+      aria: 'Open Home Page',
+      icon: Home,
     },
     {
-      id: 'windows',
-      url: CADENCE_WINDOWS_URL,
-      title: t('platform_windows_title'),
-      subtitle: t('platform_windows_subtitle'),
-      aria: t('platform_windows_cd'),
-      icon: Monitor,
+      id: 'versions',
+      url: CADENCE_VERSIONS_URL,
+      title: 'Other versions',
+      subtitle: 'cadence.ngnltet.org/versions',
+      aria: 'Open Other versions',
+      icon: Layers,
     },
-    {
-      id: 'mobile',
-      url: CADENCE_MOBILE_URL,
-      title: 'Cadence Mobile',
-      subtitle: 'borisli713.github.io/Cadence-Mobile',
-      aria: 'Open Cadence Mobile',
-      icon: Smartphone,
-    },
+  ];
+  const cardItems = [
+    ...baseItems,
     {
       id: 'github',
       url: CADENCE_GITHUB_URL,
@@ -287,7 +281,7 @@ export function PlatformLinks({ variant = 'cards', className = '' }) {
   if (variant === 'compact') {
     return (
       <div className={`flex flex-wrap items-center justify-center gap-1.5 ${className}`}>
-        {items.map(({ id, url, title, aria, icon: Icon }) => (
+        {baseItems.map(({ id, url, title, aria, icon: Icon }) => (
           <ExternalLinkControl
             key={id}
             url={url}
@@ -304,7 +298,7 @@ export function PlatformLinks({ variant = 'cards', className = '' }) {
 
   return (
     <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${className}`}>
-      {items.map(({ id, url, title, subtitle, aria, icon: Icon }) => (
+      {cardItems.map(({ id, url, title, subtitle, aria, icon: Icon }) => (
         <ExternalLinkControl
           key={id}
           url={url}
@@ -482,51 +476,38 @@ export class ErrorBoundary extends React.Component {
 export function LoadingScreen({ stage, appVersion, userEmail }) {
   const { t } = useI18n();
   const [iconError, setIconError] = useState(false);
-  const heading = stage === 'initializing' ? t('win_loading_preparing') : t('win_loading_syncing_title');
-  const description = stage === 'initializing' ? t('win_loading_preparing_desc') : t('win_loading_syncing_desc');
-  const steps = [
-    { label: t('win_step_session'), state: stage === 'syncing' ? 'done' : 'active' },
-    { label: t('win_step_profile'), state: stage === 'syncing' ? 'active' : 'pending' },
-    { label: t('win_step_streams'), state: 'pending' },
-  ];
+  const label = stage === 'initializing' ? t('win_loading_preparing') : t('win_loading_syncing_title');
 
   return (
-    <div className="min-h-dvh w-full cadence-launch-surface flex flex-col items-center overflow-y-auto cadence-scroll" role="status" aria-live="polite" aria-label={heading}>
+    <div className="min-h-dvh w-full cadence-launch-surface flex flex-col items-center overflow-y-auto cadence-scroll" role="status" aria-live="polite" aria-label={label}>
       <SeasonalLights className="shrink-0" />
-      <div className="w-full max-w-md space-y-6 my-auto px-4 py-6 sm:px-6 sm:py-10">
-        <div className="flex items-center gap-3.5">
+      <div className="cadence-page-enter w-full max-w-sm my-auto px-6 py-10 flex flex-col items-center text-center gap-6">
+        <div className="relative flex items-center justify-center w-24 h-24">
+          <span className="cadence-launch-ring absolute inset-0 rounded-3xl border border-blue-500/35 dark:border-blue-400/30" aria-hidden="true" />
+          <span className="cadence-launch-ring absolute inset-1.5 rounded-2xl border border-blue-500/25 dark:border-blue-400/25" style={{ animationDelay: '0.7s' }} aria-hidden="true" />
           {iconError ? (
-            <div className="w-11 h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0"><Calendar className="w-5 h-5" /></div>
+            <div className="relative z-10 w-16 h-16 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-md flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
+              <Calendar className="w-8 h-8" />
+            </div>
           ) : (
-            <SeasonalBrandIcon src="/cadence-icon.png" alt={t('app_name')} onError={() => setIconError(true)} className="w-11 h-11 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xs object-cover shrink-0" />
+            <div className="relative z-10">
+              <SeasonalBrandIcon src="/cadence-icon.png" alt={t('app_name')} onError={() => setIconError(true)} className="w-16 h-16 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-md object-cover shrink-0" />
+            </div>
           )}
-          <div className="min-w-0">
-            <div className="text-xl font-bold text-slate-900 dark:text-slate-100 leading-tight tracking-tight">{t('app_name')}</div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{t('tagline')}</div>
-          </div>
         </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-7 space-y-6">
-          <div className="space-y-1.5">
-            <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 leading-snug">{heading}</h1>
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{description}</p>
-            {userEmail && <p className="text-xs font-medium text-slate-700 dark:text-slate-300 pt-1 truncate">{userEmail}</p>}
-          </div>
-          <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" aria-hidden="true">
-            <div className="h-full w-2/5 rounded-full bg-blue-600 cadence-progress-bar" />
-          </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
-            {steps.map((step) => (
-              <div key={step.label} className="py-3 first:pt-3.5 last:pb-0 flex items-center gap-3">
-                {step.state === 'done' && <span className="w-5 h-5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0"><Check className="w-3 h-3 stroke-[2.5]" /></span>}
-                {step.state === 'active' && <span className="w-5 h-5 rounded-full border-2 border-slate-200 dark:border-slate-700 border-t-blue-600 dark:border-t-blue-400 animate-spin shrink-0" aria-hidden="true" />}
-                {step.state === 'pending' && <span className="w-5 h-5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 shrink-0" aria-hidden="true" />}
-                <span className={`text-xs ${step.state === 'active' ? 'font-semibold text-slate-900 dark:text-slate-100' : step.state === 'done' ? 'font-medium text-slate-700 dark:text-slate-300' : 'font-normal text-slate-400 dark:text-slate-500'}`}>{step.label}</span>
-              </div>
-            ))}
-          </div>
+        <div className="space-y-1.5">
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 leading-tight tracking-tight">{t('app_name')}</h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t('tagline')}</p>
+          {userEmail && <p className="text-xs font-medium text-slate-600 dark:text-slate-300 pt-1 truncate">{userEmail}</p>}
         </div>
-        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1">
+        <div className="flex items-center justify-center gap-2 pt-1" aria-hidden="true">
+          <span className="cadence-launch-dot w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-400" />
+          <span className="cadence-launch-dot w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-400" style={{ animationDelay: '0.18s' }} />
+          <span className="cadence-launch-dot w-2 h-2 rounded-full bg-blue-600 dark:bg-blue-400" style={{ animationDelay: '0.36s' }} />
+        </div>
+        <div className="flex items-center justify-center gap-2 text-[11px] text-slate-400 dark:text-slate-500 pt-4">
           <span>{isTauriDesktop() ? t('win_desktop_windows') : t('win_workspace_label')}</span>
+          <span aria-hidden="true">·</span>
           <span className="font-mono-tabular">v{appVersion}</span>
         </div>
       </div>

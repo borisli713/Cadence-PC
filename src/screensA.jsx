@@ -206,7 +206,7 @@ export function OverviewScreen({ data, onNavigate, onQuickLogReport, onQuickRequ
           <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">{t('platforms_section_title')}</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{t('platforms_section_subtitle')}</p>
         </div>
-        <PlatformLinks variant="cards" className="@3xl:grid-cols-4" />
+        <PlatformLinks variant="cards" className="@3xl:grid-cols-3" />
       </SurfaceCard>
     </div>
   );
