@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Ban, CalendarClock, Snowflake, Sparkles } from 'lucide-react';
 import {
   getNextSeasonalBoundary,
   getSeasonalCountdownLabel,
-  getSeasonalTheme,
   MAX_TIMEOUT_MS,
+  normalizeSeasonalPreference,
+  readStoredSeasonalPreference,
+  resolveSeasonalTheme,
+  SEASONAL_PREF_STORAGE_KEY,
   SeasonalContext,
   useSeasonal,
 } from './seasonalStore';
@@ -67,9 +71,21 @@ const NEW_YEAR_SPARK_PALETTE = [
 ];
 
 export function SeasonalProvider({ children }) {
+  const [preference, setPreferenceState] = useState(readStoredSeasonalPreference);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const theme = getSeasonalTheme(nowMs);
+  const theme = resolveSeasonalTheme(preference, nowMs);
   const isActive = theme !== null;
+
+  const setSeasonalPreference = useCallback((next) => {
+    const normalized = normalizeSeasonalPreference(next);
+    setPreferenceState(normalized);
+    setNowMs(Date.now());
+    try {
+      localStorage.setItem(SEASONAL_PREF_STORAGE_KEY, normalized);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -121,9 +137,11 @@ export function SeasonalProvider({ children }) {
     () => ({
       isActive,
       theme,
-      countdownLabel: isActive ? getSeasonalCountdownLabel(nowMs) : '',
+      preference,
+      countdownLabel: isActive ? getSeasonalCountdownLabel(nowMs, theme) : '',
+      setSeasonalPreference,
     }),
-    [isActive, theme, nowMs],
+    [isActive, theme, preference, nowMs, setSeasonalPreference],
   );
 
   return (
@@ -132,6 +150,45 @@ export function SeasonalProvider({ children }) {
       {theme === 'newyear2027' && <NewYearConfettiLayer />}
       {children}
     </SeasonalContext.Provider>
+  );
+}
+
+export function SeasonalThemeSelector({ className = '' }) {
+  const { preference, setSeasonalPreference } = useSeasonal();
+  const options = [
+    { id: 'auto', label: 'Auto', icon: CalendarClock, activeCls: 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-2xs ring-1 ring-slate-200/80 dark:ring-slate-700' },
+    { id: 'christmas', label: 'Christmas', icon: Snowflake, activeCls: 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-2xs ring-1 ring-emerald-200/90 dark:ring-emerald-800' },
+    { id: 'newyear2027', label: 'New Year', icon: Sparkles, activeCls: 'bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-300 shadow-2xs ring-1 ring-amber-300/90 dark:ring-amber-700' },
+    { id: 'off', label: 'Off', icon: Ban, activeCls: 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xs ring-1 ring-slate-200/80 dark:ring-slate-700' },
+  ];
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Seasonal theme"
+      className={`grid grid-cols-2 sm:grid-cols-4 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 gap-1 ${className}`}
+    >
+      {options.map(({ id, label, icon: Icon, activeCls }) => {
+        const active = preference === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => setSeasonalPreference(id)}
+            className={`inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-md text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 cursor-pointer whitespace-nowrap ${
+              active
+                ? activeCls
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <Icon className="w-3.5 h-3.5 shrink-0" />
+            <span>{label}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

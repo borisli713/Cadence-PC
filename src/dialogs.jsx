@@ -11,6 +11,7 @@ import {
   Palette,
   RefreshCw,
   Save,
+  Sparkles,
   Trash2,
   User as UserIcon,
 } from 'lucide-react';
@@ -33,11 +34,14 @@ import {
 import { isTauriDesktop, openExternalUrl, tryInvoke } from './bridge';
 import { useI18n } from './i18nStore';
 import { useTheme } from './themeStore';
+import { SeasonalThemeSelector } from './seasonal';
+import { useSeasonal } from './seasonalStore';
 import { ModalShell, PlatformLinks, ShiftStatusChip, StatusChip, SupportLink, ThemeSelector } from './ui';
 
 export function ProfileSettingsDialog({ open, profile, appVersion, updateResult, checkingUpdate, onClose, onSavePreferences, onCheckForUpdates, onOpenUpdateDialog, onSignOut }) {
   const { preference, languages, setLanguagePreference, t } = useI18n();
   const { themePreference, resolvedTheme } = useTheme();
+  const { preference: seasonalPreference } = useSeasonal();
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [department, setDepartment] = useState(profile.department);
   const [weeklyTarget, setWeeklyTarget] = useState(String(profile.weeklyHoursTarget));
@@ -117,6 +121,19 @@ export function ProfileSettingsDialog({ open, profile, appVersion, updateResult,
             </p>
           </div>
           <ThemeSelector variant="segmented" />
+        </div>
+        <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100"><Sparkles className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400 shrink-0" /><span>Seasonal theme</span></div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+              {seasonalPreference === 'auto'
+                ? 'Automatically switches on scheduled dates, or pick one anytime.'
+                : seasonalPreference === 'off'
+                  ? 'Seasonal decorations are currently turned off.'
+                  : 'Manually activated — switch back to Auto anytime.'}
+            </p>
+          </div>
+          <SeasonalThemeSelector />
         </div>
         <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
           <div>

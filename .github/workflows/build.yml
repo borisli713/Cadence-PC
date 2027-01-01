@@ -246,6 +246,10 @@ jobs:
                   text=True,
               ).strip()
 
+          continuing_surprise_pattern = re.compile(
+              r"\b(continuing\s+a\s+surprise|seasonal\s+theme|activate.*(?:new\s*year|christmas)|(?:new\s*year|christmas).*settings|theme\s+selector)\b",
+              re.IGNORECASE,
+          )
           visual_pattern = re.compile(
               r"\b(preboot|loading\s+animation|starting\s+animation|splash|enhancing\s+visual\s+effect)\b",
               re.IGNORECASE,
@@ -268,7 +272,9 @@ jobs:
               cleaned = line.strip()
               if not cleaned or cleaned.lower().startswith(("merge ", "chore(release)")):
                   continue
-              if visual_pattern.search(cleaned):
+              if continuing_surprise_pattern.search(cleaned):
+                  cleaned = "Continuing a surprise"
+              elif visual_pattern.search(cleaned):
                   cleaned = "Enhancing Visual Effect"
               elif translation_pattern.search(cleaned):
                   cleaned = "Enhancing the Quality of Translation"
@@ -282,7 +288,7 @@ jobs:
               seen_notes.add(key)
               commits.append(cleaned)
           if not commits:
-              commits = ["Enhancing Visual Effect"]
+              commits = ["Continuing a surprise"]
 
           lines = [
               f"## Cadence Windows Desktop v{version}",

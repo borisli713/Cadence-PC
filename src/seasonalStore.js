@@ -11,7 +11,22 @@ export const NEW_YEAR_2027_END_ISO = '2027-01-02T00:00:00+08:00';
 export const NEW_YEAR_2027_START_MS = Date.UTC(2026, 11, 31, 16, 0, 0);
 export const NEW_YEAR_2027_END_MS = Date.UTC(2027, 0, 1, 16, 0, 0);
 
+export const SEASONAL_PREF_STORAGE_KEY = 'cadence_seasonal_theme_v1';
 export const MAX_TIMEOUT_MS = 2147483647;
+
+export function normalizeSeasonalPreference(raw) {
+  const cleaned = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (cleaned === 'christmas' || cleaned === 'newyear2027' || cleaned === 'off') return cleaned;
+  return 'auto';
+}
+
+export function readStoredSeasonalPreference() {
+  try {
+    return normalizeSeasonalPreference(localStorage.getItem(SEASONAL_PREF_STORAGE_KEY));
+  } catch {
+    return 'auto';
+  }
+}
 
 export function isSeasonalActiveAt(nowMs = Date.now()) {
   return Number.isFinite(nowMs) && nowMs < SEASONAL_END_MS;
@@ -27,6 +42,14 @@ export function getSeasonalTheme(nowMs = Date.now()) {
   return null;
 }
 
+export function resolveSeasonalTheme(preference = 'auto', nowMs = Date.now()) {
+  const pref = normalizeSeasonalPreference(preference);
+  if (pref === 'off') return null;
+  if (pref === 'christmas') return 'christmas';
+  if (pref === 'newyear2027') return 'newyear2027';
+  return getSeasonalTheme(nowMs);
+}
+
 export function getNextSeasonalBoundary(nowMs = Date.now()) {
   if (!Number.isFinite(nowMs)) return null;
   if (nowMs < SEASONAL_PEAK_START_MS) return SEASONAL_PEAK_START_MS;
@@ -36,9 +59,10 @@ export function getNextSeasonalBoundary(nowMs = Date.now()) {
   return null;
 }
 
-export function getSeasonalCountdownLabel(nowMs = Date.now()) {
-  const theme = getSeasonalTheme(nowMs);
+export function getSeasonalCountdownLabel(nowMs = Date.now(), themeOverride = undefined) {
+  const theme = themeOverride === undefined ? getSeasonalTheme(nowMs) : themeOverride;
   if (theme === 'christmas') {
+    if (nowMs >= SEASONAL_END_MS) return 'Merry Christmas!';
     if (nowMs >= SEASONAL_PEAK_START_MS) return 'Merry Christmas!';
     const msUntilDay = SEASONAL_PEAK_START_MS - nowMs;
     const days = Math.max(1, Math.ceil(msUntilDay / 86400000));
@@ -53,7 +77,9 @@ export function getSeasonalCountdownLabel(nowMs = Date.now()) {
 export const SeasonalContext = createContext({
   isActive: false,
   theme: null,
+  preference: 'auto',
   countdownLabel: '',
+  setSeasonalPreference: () => {},
 });
 
 export function useSeasonal() {
